@@ -142,13 +142,20 @@ its own watch, keeps the daemon up, and drops the watch when a write fails.
 Kind: type · Anchor: `crates/render-web/assets/app.js`
 
 ```text
-┌ sidebar ───────────────┬ rail ──────────┬ page ─────────────────────────────────┐
-│ Specs.  light dark sys │ Files          │ ▔▔▔▔▔ status-coloured bar ▔▔▔▔▔▔▔▔▔▔▔▔ │
-│ search all tabs [Diff] │  index         │ Title  [status]   AC 3/5 ▮▮▯  N lines │
-│ worktree ▾ (main)      │  phase-1       │ kind · owner · N phases · author · date│
-│ [plans] specs          │   Why          │ related: …   path [path] [name]        │
-│ ▸ doc/architecture     │   Design       │ rendered body                          │
-└────────────────────────┴────────────────┴───────────────────────────────────────┘
+┌ sidebar ───────────────┬ header ───────────────────────────────────────────────┐
+│ Specs. light dark sys ◫│ ▔▔▔▔▔▔▔▔▔▔▔▔▔▔ status-coloured bar ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔ │
+│ search all tabs [Diff] │ Title  [status]                   AC 3/5 ▮▮▯  N lines │
+│ worktree ▾ (main)      │ kind · owner · N phases · author · date · related: …  │
+│ [plans] specs          │ path [path] [name]                                    │
+│ ▸ doc/architecture     ├ rail ──────────┬ page ───────────────────────────────┤
+│                        │ Files          │ rendered body                       │
+│                        │  index         │                                     │
+│                        │  phase-1       │                                     │
+│                        ├────────────────┤                                     │
+│                        │ Sections       │                                     │
+│                        │  Why           │                                     │
+│                        │  Design        │                                     │
+└────────────────────────┴────────────────┴─────────────────────────────────────┘
 ```
 
 ```text
@@ -167,8 +174,10 @@ reruns an open search. A missing `wt` selects the first project's main worktree 
 and then appears in the dropdown, which groups each project's worktrees and labels remote ones with
 their host. A focused tree row moves with `keys.up` and `keys.down`, expands and collapses with
 `keys.right` and `keys.left`, and opens with `keys.open`; the defaults add `j`, `k`, `l`, and `h` to the arrows.
-`keys.toggle_panel` (default `b`) outside a text field, or the button left of the brand, collapses the
-sidebar to that button and expands it again; the choice is kept in `localStorage`. The rail highlights the
+`keys.toggle_panel` (default `b`) outside a text field, or the button right of the theme selector, slides
+the sidebar out; the same key, or the button that then appears left of the title, slides it back. The
+choice is kept in `localStorage`. The header spans the rail and the page and stays put while the page
+scrolls. The rail lists a family's files apart from the open document's sections. The rail highlights the
 section under the top of the page. A click on an xref chip copies its ID; a click on a doc link opens
 its document. A reload event refetches the corpus and the open document, keeping the scroll
 position. A diagram that fails to render, or a CDN that fails to load, leaves its source visible.
@@ -236,3 +245,4 @@ manually in a browser.
 | ---------- | --------------------------------------------------------------------------------------------------------------- | ----------------------------------------- | --------------------------------------- |
 | 2026-11-02 | The daemon serves the web app at one URL per machine as a protocol client, with a `host` per request; TLS, `bind`, and the port file are gone | Why, Goals, Design, Outcome, CT-2 to CT-6, Acceptance, Caveats | `spec/daemon.spec.md` `[C-7]` |
 | 2026-11-26 | Mermaid diagrams render with Pele from jsDelivr instead of `mermaid@12` | Design | Smaller renderer and CSS theming |
+| 2026-12-02 | The document header spans the rail and the page; the collapsed sidebar slides out and its button moves left of the title; the rail separates files from sections | CT-3 | Layout follows the Phoenix SDD viewer |

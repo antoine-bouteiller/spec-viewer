@@ -10,9 +10,11 @@ const page = $('page')
 const nav = $('nav')
 const rail = $('rail')
 const content = $('content')
+const docHeader = $('doc-header')
 const diffToggle = $('diff')
 const searchTrigger = $('search-open')
 const sidebarToggle = $('sidebar-toggle')
+const sidebarExpand = $('sidebar-expand')
 const searchDialog = $('search')
 const searchInput = $('search-input')
 const searchResults = $('search-results')
@@ -548,14 +550,22 @@ const setSidebar = (expanded) => {
     document.documentElement.dataset.sidebar = 'collapsed'
     localStorage.setItem(SIDEBAR_KEY, 'collapsed')
   }
-  sidebarToggle.setAttribute('aria-expanded', String(expanded))
-  const label = `${expanded ? 'Collapse' : 'Expand'} file tree`
   const key = keyLabel(keys.main.toggle_panel)
-  sidebarToggle.setAttribute('aria-label', label)
-  sidebarToggle.title = key ? `${label} (${key})` : label
+  for (const button of [sidebarToggle, sidebarExpand]) {
+    const label = `${button === sidebarToggle ? 'Collapse' : 'Expand'} file tree`
+    button.setAttribute('aria-expanded', String(expanded))
+    button.title = key ? `${label} (${key})` : label
+  }
 }
 
-sidebarToggle.addEventListener('click', () => setSidebar(document.documentElement.dataset.sidebar === 'collapsed'))
+sidebarToggle.addEventListener('click', () => {
+  setSidebar(false)
+  sidebarExpand.focus()
+})
+sidebarExpand.addEventListener('click', () => {
+  setSidebar(true)
+  sidebarToggle.focus()
+})
 setSidebar(document.documentElement.dataset.sidebar !== 'collapsed')
 
 diffToggle.addEventListener('click', () => {
@@ -567,9 +577,9 @@ diffToggle.addEventListener('click', () => {
 
 let sections = []
 
-const sectionsMarkup = (toc, nested) =>
+const sectionsMarkup = (toc) =>
   toc.length
-    ? `<ol class="toc${nested ? ' toc-nested' : ''}">${toc
+    ? `<ol class="toc">${toc
         .map(
           (entry) =>
             `<li><a href="#${esc(entry.id)}" data-section="${esc(entry.id)}" class="toc-link${entry.depth === 3 ? ' toc-sub' : ''}">${esc(entry.text)}</a></li>`
@@ -587,8 +597,9 @@ const renderRail = () => {
     return
   }
   const files = familyOf(owner, active)
+  const sectionsBlock = `<section class="rail-section"><h2 class="rail-heading">Sections</h2>${sectionsMarkup(toc)}</section>`
   if (!files) {
-    rail.innerHTML = `<nav aria-label="Document structure"><h2 class="rail-heading">Sections</h2>${sectionsMarkup(toc)}</nav>`
+    rail.innerHTML = `<nav aria-label="Document structure">${sectionsBlock}</nav>`
   } else {
     const items = files
       .map((file, index) => {
@@ -599,15 +610,10 @@ const renderRail = () => {
         const badges = `${changed}${index === 0 ? '<span class="index-badge">index</span>' : ''}${
           file.kind === 'examples' ? '<span class="index-badge">examples</span>' : ''
         }`
-        return `<li>${rowButton(current, `data-path="${esc(file.path)}" title="${esc(file.name)}"`, `${rowName(file.name, current)}${badges}`)}${
-          current ? sectionsMarkup(toc, true) : ''
-        }</li>`
+        return `<li>${rowButton(current, `data-path="${esc(file.path)}" title="${esc(file.name)}"`, `${rowName(file.name, current)}${badges}`)}</li>`
       })
       .join('')
-    const outside = findNode(owner, active) && !files.some((file) => file.path === active)
-    rail.innerHTML = `<nav aria-label="Document structure"><h2 class="rail-heading">Files</h2><ul>${items}</ul>${
-      outside ? `<h2 class="rail-heading rail-heading-spaced">Sections</h2>${sectionsMarkup(toc)}` : ''
-    }</nav>`
+    rail.innerHTML = `<nav aria-label="Document structure"><section class="rail-section"><h2 class="rail-heading">Files</h2><ul>${items}</ul></section>${sectionsBlock}</nav>`
   }
   syncSection()
 }
@@ -650,7 +656,7 @@ const metric = (chip) => {
   }%"></span></span></span>`
 }
 
-const docMarkup = (doc) => {
+const headerMarkup = (doc) => {
   const { meta } = doc
   const owner = activeOwner()
   const kind = (owner && findNode(owner, url.doc ?? null)?.kind) ?? meta.kind ?? 'document'
@@ -662,8 +668,7 @@ const docMarkup = (doc) => {
     meta.legacy ? 'legacy format' : '',
   ].filter(Boolean)
   const name = doc.path.split('/').pop() ?? ''
-  return `<div class="doc"><header class="doc-header">
-    <div class="doc-title-row"><h1 class="doc-title">${esc(meta.title)}</h1>${statusBadge(meta.status, false, false)}<span class="doc-stats">${meta.chips
+  return `<div class="doc-title-row"><h1 class="doc-title">${esc(meta.title)}</h1>${statusBadge(meta.status, false, false)}<span class="doc-stats">${meta.chips
       .map(metric)
       .join('')}<span class="doc-lines">${meta.lines} lines</span></span></div>
     <div class="doc-meta"><div class="doc-kind">${esc(details.join(' · '))}</div>${meta.author ? `<span>${esc(meta.author)}</span>` : ''}${
@@ -672,8 +677,7 @@ const docMarkup = (doc) => {
       doc.rootPath
     )}</span><button type="button" class="copy-chip" data-copy="${esc(doc.rootPath)}" title="${esc(doc.rootPath)}">path</button><button type="button" class="copy-chip" data-copy="${esc(
       name
-    )}">name</button></span></div>
-  </header><article class="prose">${doc.html}</article></div>`
+    )}">name</button></span></div>`
 }
 
 const renderPage = () => {
@@ -681,6 +685,7 @@ const renderPage = () => {
   const tone = state.pending || !state.doc?.meta.status?.known ? 'var(--border)' : state.doc.meta.status.tone
   $('status-bar').style.background = tone
   const error = state.docError ?? state.docsError
+  docHeader.innerHTML = !state.pending && !error && state.doc ? headerMarkup(state.doc) : ''
   if (state.pending) {
     content.innerHTML = `<div class="loading">${SPINNER}<span class="loading-text">Loading…</span></div>`
   } else if (error) {
@@ -688,7 +693,7 @@ const renderPage = () => {
   } else if (!state.doc) {
     content.innerHTML = '<p class="pane-message">Select a document.</p>'
   } else {
-    content.innerHTML = docMarkup(state.doc)
+    content.innerHTML = `<div class="doc"><article class="prose">${state.doc.html}</article></div>`
     if (state.doc.hasMermaid) {
       void renderDiagrams()
     }
@@ -701,7 +706,7 @@ const copy = (value, done) =>
     setTimeout(() => done(false), 1200)
   })
 
-content.addEventListener('click', (event) => {
+const onDocClick = (event) => {
   const target = event.target
   const link = target.closest('a[data-doc]')
   if (link) {
@@ -719,7 +724,10 @@ content.addEventListener('click', (event) => {
     const label = copyChip.textContent
     void copy(copyChip.dataset.copy, (copied) => (copyChip.textContent = copied ? 'copied' : label))
   }
-})
+}
+
+content.addEventListener('click', onDocClick)
+docHeader.addEventListener('click', onDocClick)
 
 let peleModule = null
 let mounted = []

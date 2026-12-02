@@ -20,18 +20,18 @@
     <div class="app">
       <aside class="sidebar">
         <header class="sidebar-header">
-          <button id="sidebar-toggle" type="button" class="sidebar-toggle" aria-controls="nav" aria-expanded="true" aria-label="Collapse file tree">
-            <svg fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 24 24">
-              <path d="M3 6C3 4.34315 4.34315 3 6 3H18C19.6569 3 21 4.34315 21 6V18C21 19.6569 19.6569 21 18 21H6C4.34315 21 3 19.6569 3 18V6Z" />
-              <path d="M9 3V21" />
-            </svg>
-          </button>
           <span class="brand">Specs<span class="brand-dot">.</span></span>
           <div class="theme-selector" role="radiogroup" aria-label="Theme">
             <button type="button" role="radio" class="theme-option" data-mode="light">light</button>
             <button type="button" role="radio" class="theme-option" data-mode="dark">dark</button>
             <button type="button" role="radio" class="theme-option" data-mode="system">system</button>
           </div>
+          <button id="sidebar-toggle" type="button" class="sidebar-toggle" aria-controls="nav" aria-expanded="true" aria-label="Collapse file tree">
+            <svg fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 24 24">
+              <path d="M3 6C3 4.34315 4.34315 3 6 3H18C19.6569 3 21 4.34315 21 6V18C21 19.6569 19.6569 21 18 21H6C4.34315 21 3 19.6569 3 18V6Z" />
+              <path d="M9 3V21" />
+            </svg>
+          </button>
         </header>
         <div class="filter-bar">
           <div class="filter">
@@ -56,11 +56,24 @@
         </div>
         <nav id="nav" aria-label="Documents" class="sidebar-nav"></nav>
       </aside>
-      <aside id="rail" class="rail"></aside>
-      <main id="page" class="page">
+      <div class="main">
         <div id="status-bar" class="status-bar"></div>
-        <div id="content"></div>
-      </main>
+        <header class="page-header">
+          <button id="sidebar-expand" type="button" class="sidebar-toggle page-toggle" aria-controls="nav" aria-expanded="false" aria-label="Expand file tree">
+            <svg fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 24 24">
+              <path d="M3 6C3 4.34315 4.34315 3 6 3H18C19.6569 3 21 4.34315 21 6V18C21 19.6569 19.6569 21 18 21H6C4.34315 21 3 19.6569 3 18V6Z" />
+              <path d="M9 3V21" />
+            </svg>
+          </button>
+          <div id="doc-header" class="doc-header"></div>
+        </header>
+        <div class="body">
+          <aside id="rail" class="rail"></aside>
+          <main id="page" class="page">
+            <div id="content"></div>
+          </main>
+        </div>
+      </div>
     </div>
     <dialog id="search" class="search-dialog" aria-label="Search documents">
       <div class="search-prompt">
