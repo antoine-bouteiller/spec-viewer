@@ -172,8 +172,8 @@ outside a text field, or a click on the search line, opens a modal dialog that q
 The search line's key and the dialog footer show the first key of each action. A reload event
 reruns an open search. A missing `wt` selects the first project's main worktree and keeps `doc`; an unlisted one loads
 and then appears in the dropdown, which groups each project's worktrees and labels remote ones with
-their host. A focused tree row moves with `keys.up` and `keys.down`, expands and collapses with
-`keys.right` and `keys.left`, and opens with `keys.open`; the defaults add `j`, `k`, `l`, and `h` to the arrows.
+their host. A focused tree row moves with `keys.up` and `keys.down` and opens with `keys.open`; the defaults
+add `j` and `k` to the arrows.
 `keys.toggle_panel` (default `b`) outside a text field, or the button right of the theme selector, slides
 the sidebar out; the same key, or the button that then appears left of the title, slides it back. The
 choice is kept in `localStorage`. The header spans the rail and the page and stays put while the page
@@ -246,3 +246,4 @@ manually in a browser.
 | 2026-11-02 | The daemon serves the web app at one URL per machine as a protocol client, with a `host` per request; TLS, `bind`, and the port file are gone | Why, Goals, Design, Outcome, CT-2 to CT-6, Acceptance, Caveats | `spec/daemon.spec.md` `[C-7]` |
 | 2026-11-26 | Mermaid diagrams render with Pele from jsDelivr instead of `mermaid@12` | Design | Smaller renderer and CSS theming |
 | 2026-12-02 | The document header spans the rail and the page; the collapsed sidebar slides out and its button moves left of the title; the rail separates files from sections | CT-3 | Layout follows the Phoenix SDD viewer |
+| 2026-12-02 | Tree rows no longer expand or collapse | CT-3 | The tree has no folder rows (`spec/terminal-ui.spec.md` `[CT-2]`) |

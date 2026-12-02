@@ -42,7 +42,6 @@ const icon = (className, paths) =>
   `<svg class="${className}" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 24 24">${paths
     .map((d) => `<path d="${d}"/>`)
     .join('')}</svg>`
-const CHEVRON = icon('chevron', ['M9.00005 6C9.00005 6 15 10.4189 15 12C15 13.5812 9 18 9 18'])
 const SPINNER = icon('spinner', [
   'M12 3V6',
   'M12 18V21',
@@ -90,8 +89,7 @@ const state = {
   docKey: '',
   docs: NO_DOCS,
   docsError: null,
-  expanded: new Set(),
-  focusedKey: null,
+  focusedPath: null,
   pending: false,
   projects: [],
   treeId: '',
@@ -112,9 +110,7 @@ const listed = () => tabs().find((item) => item.name === tab())?.nodes ?? []
 
 // Tree model.
 
-const nodeKey = (node, parentKey) => node.path ?? `${parentKey}/${node.name}`
 const isFamilyRoot = (node) => Boolean(node.path) && Boolean(node.children?.length)
-const childrenOf = (node) => (isFamilyRoot(node) ? [] : (node.children ?? []))
 const containsPath = (node, path) => node.path === path || (node.children ?? []).some((child) => containsPath(child, path))
 
 const findNode = (node, path) => {
@@ -128,20 +124,6 @@ const findNode = (node, path) => {
     }
   }
   return null
-}
-
-const ancestorKeys = (nodes, active, parentKey = '') => {
-  for (const node of nodes) {
-    const key = nodeKey(node, parentKey)
-    if (node.path === active) {
-      return []
-    }
-    const ancestors = ancestorKeys(node.children ?? [], active, key)
-    if (ancestors.length || node.children?.some((child) => child.path === active)) {
-      return [key, ...ancestors]
-    }
-  }
-  return []
 }
 
 // An umbrella's leaves, with their companions, are reached through the umbrella.
@@ -198,27 +180,15 @@ const rowButton = (current, attributes, inner, extraClass = '') =>
 
 // Sidebar.
 
-const treeMarkup = (nodes, depth = 0, parentKey = '') => {
+const treeMarkup = (nodes) => {
   const active = url.doc ?? null
   const items = nodes.map((node) => {
-    const key = nodeKey(node, parentKey)
-    const children = childrenOf(node)
-    const hasChildren = children.length > 0
     const current = node.path === active || (isFamilyRoot(node) && containsPath(node, active))
-    const expanded = state.expanded.has(key)
-    const toggle = hasChildren
-      ? `<button type="button" class="tree-toggle" tabindex="-1" aria-label="${expanded ? 'Collapse' : 'Expand'} ${esc(node.name)}" aria-expanded="${expanded}">${CHEVRON}</button>`
-      : ''
-    const row = `<div class="tree-row${current ? ' is-current' : ''} tree-node" role="treeitem" tabindex="-1" data-key="${esc(key)}"${
-      node.path ? ` data-path="${esc(node.path)}"` : ''
-    }${hasChildren ? ` aria-expanded="${expanded}"` : ''}${current ? ' aria-current="page"' : ''}>${toggle}${rowName(node.name, current, node.path)}${statusBadge(
-      node.status,
-      node.archived,
-      true
-    )}</div>`
-    return `<li>${row}${hasChildren && expanded ? treeMarkup(children, depth + 1, key) : ''}</li>`
+    return `<li><div class="tree-row${current ? ' is-current' : ''} tree-node" role="treeitem" tabindex="-1" data-path="${esc(node.path)}"${
+      current ? ' aria-current="page"' : ''
+    }>${rowName(node.name, current, node.path)}${statusBadge(node.status, node.archived, true)}</div></li>`
   })
-  return depth ? `<ul class="tree-group" role="group">${items.join('')}</ul>` : `<ul role="tree">${items.join('')}</ul>`
+  return `<ul role="tree">${items.join('')}</ul>`
 }
 
 const renderSidebar = () => {
@@ -291,7 +261,7 @@ const treeRows = () => [...nav.querySelectorAll('.tree-node')]
 const syncTreeFocus = (refocus) => {
   const rows = treeRows()
   const target =
-    rows.find((row) => row.dataset.key === state.focusedKey) ?? rows.find((row) => row.dataset.path === url.doc) ?? rows[0]
+    rows.find((row) => row.dataset.path === state.focusedPath) ?? rows.find((row) => row.dataset.path === url.doc) ?? rows[0]
   if (!target) {
     return
   }
@@ -303,7 +273,7 @@ const syncTreeFocus = (refocus) => {
 
 const focusRow = (row) => {
   if (row) {
-    state.focusedKey = row.dataset.key
+    state.focusedPath = row.dataset.path
     for (const other of treeRows()) {
       other.tabIndex = other === row ? 0 : -1
     }
@@ -311,23 +281,11 @@ const focusRow = (row) => {
   }
 }
 
-const toggle = (key) => {
-  if (!state.expanded.delete(key)) {
-    state.expanded.add(key)
-  }
-  state.focusedKey = key
-  renderSidebar()
-}
-
 const resetTree = () => {
   const id = `${here()}:${tab()}`
   if (state.treeId !== id) {
     state.treeId = id
-    state.expanded = new Set()
-    state.focusedKey = null
-  }
-  for (const key of ancestorKeys(listed(), url.doc ?? null)) {
-    state.expanded.add(key)
+    state.focusedPath = null
   }
 }
 
@@ -338,19 +296,10 @@ nav.addEventListener('click', (event) => {
     selectTab(tabButton.dataset.tab)
     return
   }
-  const toggleButton = target.closest('.tree-toggle')
   const row = target.closest('.tree-node')
-  if (toggleButton && row) {
-    toggle(row.dataset.key)
-    return
-  }
   if (row) {
-    state.focusedKey = row.dataset.key
-    if (row.dataset.path) {
-      open(row.dataset.path)
-    } else if (row.hasAttribute('aria-expanded')) {
-      toggle(row.dataset.key)
-    }
+    state.focusedPath = row.dataset.path
+    open(row.dataset.path)
     return
   }
   const match = target.closest('button[data-path]')
@@ -375,10 +324,6 @@ nav.addEventListener('keydown', (event) => {
   }
   const rows = treeRows()
   const index = rows.indexOf(row)
-  const expandable = row.hasAttribute('aria-expanded')
-  const expanded = row.getAttribute('aria-expanded') === 'true'
-  const group = row.parentElement.querySelector(':scope > .tree-group')
-  const parentRow = row.parentElement.parentElement.closest('li')?.querySelector(':scope > .tree-node')
   const main = keys.main
   if (pressed(event, main.down)) {
     event.preventDefault()
@@ -386,21 +331,7 @@ nav.addEventListener('keydown', (event) => {
   } else if (pressed(event, main.up)) {
     event.preventDefault()
     focusRow(rows[index - 1])
-  } else if (pressed(event, main.right)) {
-    event.preventDefault()
-    if (expandable && !expanded) {
-      toggle(row.dataset.key)
-    } else if (group) {
-      focusRow(group.querySelector('.tree-node'))
-    }
-  } else if (pressed(event, main.left)) {
-    event.preventDefault()
-    if (expandable && expanded) {
-      toggle(row.dataset.key)
-    } else {
-      focusRow(parentRow)
-    }
-  } else if (pressed(event, main.open) && row.dataset.path) {
+  } else if (pressed(event, main.open)) {
     event.preventDefault()
     open(row.dataset.path)
   }

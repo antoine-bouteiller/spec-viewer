@@ -44,8 +44,8 @@ top = "g"
 bottom = "G"
 up = ["up", "k"]
 down = ["down", "j"]
-left = ["left", "h"]           # collapse; in the document, pan wide blocks
-right = ["right", "l"]         # expand; in the document, pan wide blocks
+left = ["left", "h"]           # in the document, pan wide blocks
+right = ["right", "l"]         # in the document, pan wide blocks
 open = "enter"
 
 [keys.search_dialog]           # other printable characters type into the query
@@ -115,8 +115,8 @@ oq = "bright_magenta"
 ex = "bright_cyan"
 other = "bright_black"
 
-# Tabs, in order (1 to 9); a later layer's `[[tab]]` list replaces this one. Each tab shows a path tree of the
-# .md and .mdx files below its folder, minus those under another tab's deeper folder.
+# Tabs, in order (1 to 9); a later layer's `[[tab]]` list replaces this one. Each tab lists the top-level
+# .md and .mdx documents below its folder, minus those under another tab's deeper folder.
 #   folder      worktree-relative; omitted = the whole worktree, listed through Git (ignored files excluded)
 #   kinds       list only <name>.<kind>.md[x] files of these kinds; omitted = every file
 #   companions  kinds nested under the document with the same <name>; unmatched ones stay listed

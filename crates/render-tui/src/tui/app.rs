@@ -1,5 +1,4 @@
 use std::{
-    collections::HashSet,
     io::{self, Write},
     path::Path,
     time::{Duration, Instant},
@@ -93,7 +92,6 @@ pub struct App {
     /// The open search dialog.
     pub search: Option<Search>,
     pub diff: bool,
-    pub expanded: HashSet<String>,
     pub focus: Focus,
     pub scroll: usize,
     /// Columns every wide block (code, diagram, table) is panned by.
@@ -148,7 +146,6 @@ impl App {
             doc: None,
             search: None,
             diff: false,
-            expanded: HashSet::new(),
             focus: Focus::Sidebar,
             scroll: 0,
             pan: 0,
@@ -268,12 +265,7 @@ impl App {
 
     pub fn rows(&self) -> Vec<Row> {
         let changed = if self.diff { self.docs.changed.as_deref() } else { None };
-        navigation::rows(
-            self.listed(),
-            &self.expanded,
-            self.doc.as_ref().map(|doc| doc.root_path.as_str()),
-            changed,
-        )
+        navigation::rows(self.listed(), self.doc.as_ref().map(|doc| doc.root_path.as_str()), changed)
     }
 
     /// The search dialog's matches across every tab, best first.
@@ -331,8 +323,6 @@ impl App {
     pub fn open(&mut self, path: &str) {
         match self.client.open(self.worktree_host(), self.worktree_path(), path) {
             Ok(doc) => {
-                let all = self.all_docs();
-                self.expanded.extend(navigation::ancestors(&all, &doc.root_path, ""));
                 self.rendered = to_terminal(&doc.document, self.viewport.width.max(1), &self.theme);
                 self.selection = None;
                 self.doc = Some(doc);
@@ -370,7 +360,6 @@ impl App {
             }
         }
         self.settle_tab();
-        self.expanded.clear();
         if let Some(path) = self.doc.as_ref().map(|doc| doc.root_path.clone()) {
             let (scroll, pan, navigator, focus) = (self.scroll, self.pan, self.navigator, self.focus);
             self.open(&path);
@@ -385,7 +374,6 @@ impl App {
         self.pan = 0;
         self.rail_selection = 0;
         self.sidebar_selection = 0;
-        self.expanded.clear();
         self.message = None;
         self.navigator = true;
         self.panel = true;
@@ -676,10 +664,8 @@ impl App {
             Action::Down => self.move_selection(true),
             Action::Right if self.focus == Focus::Document => self.pan_by(PAN_STEP),
             Action::Left if self.focus == Focus::Document => self.pan_by(-PAN_STEP),
-            Action::Right => self.expand(true),
-            Action::Left => self.expand(false),
             Action::Open => self.activate(),
-            Action::Diff | Action::ToggleFiles | Action::TogglePanel | Action::ToggleFocus => {}
+            Action::Right | Action::Left | Action::Diff | Action::ToggleFiles | Action::TogglePanel | Action::ToggleFocus => {}
         }
     }
 
@@ -851,39 +837,11 @@ impl App {
         }
     }
 
-    fn expand(&mut self, right: bool) {
-        if self.focus != Focus::Sidebar || self.filtering() {
-            return;
-        }
-        let rows = self.rows();
-        let Some(row) = rows.get(self.sidebar_selection) else {
-            return;
-        };
-        let has_children = !navigation::family_root(&row.node) && !navigation::children(&row.node).is_empty();
-        if right {
-            if has_children && !self.expanded.contains(&row.key) {
-                self.expanded.insert(row.key.clone());
-            } else if let Some(index) = rows.iter().position(|child| child.parent.as_deref() == Some(&row.key)) {
-                self.sidebar_selection = index;
-            }
-        } else if has_children && self.expanded.contains(&row.key) {
-            self.expanded.remove(&row.key);
-        } else if let Some(index) = rows.iter().position(|parent| Some(&parent.key) == row.parent.as_ref()) {
-            self.sidebar_selection = index;
-        }
-    }
-
     fn activate(&mut self) {
         match self.focus {
             Focus::Sidebar => {
-                if let Some(row) = self.rows().get(self.sidebar_selection) {
-                    if let Some(path) = &row.node.path {
-                        self.open(path);
-                    } else if self.expanded.contains(&row.key) {
-                        self.expanded.remove(&row.key);
-                    } else {
-                        self.expanded.insert(row.key.clone());
-                    }
+                if let Some(path) = self.rows().get(self.sidebar_selection).and_then(|row| row.node.path.clone()) {
+                    self.open(&path);
                 }
             }
             Focus::Rail => {
@@ -1164,13 +1122,6 @@ impl App {
             .rows()
             .iter()
             .map(|row| {
-                let prefix = if row.node.path.is_some() {
-                    "  "
-                } else if self.expanded.contains(&row.key) {
-                    "▾ "
-                } else {
-                    "▸ "
-                };
                 let suffix = if row.node.archived == Some(true) {
                     Some(Span::styled(" [archived]", Style::default().fg(self.theme.roles.status_unknown)))
                 } else {
@@ -1183,7 +1134,7 @@ impl App {
                 };
                 let width = usize::from(regions[1].width);
                 let label = truncate(
-                    &format!("{}{prefix}{}", "  ".repeat(row.depth), row.node.name),
+                    &format!("  {}", row.node.name),
                     width.saturating_sub(suffix.as_ref().map_or(0, Span::width)),
                 );
                 let mut spans = vec![Span::styled(
@@ -1964,7 +1915,7 @@ mod tests {
         terminal.draw(|frame| app.draw(frame)).unwrap();
         app.handle_key(KeyEvent::new(KeyCode::Char('f'), KeyModifiers::NONE));
         assert_eq!(app.hints.len(), 900);
-        let labels: HashSet<_> = app.hints.iter().map(|hint| &hint.label).collect();
+        let labels: std::collections::HashSet<_> = app.hints.iter().map(|hint| &hint.label).collect();
         assert_eq!(labels.len(), 900);
         assert!(
             labels

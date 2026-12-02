@@ -31,13 +31,7 @@ fn kind_of(doc: &DocMeta, tab: &TabConfig) -> String {
     }
     tab.companion(&doc.path).unwrap_or("leaf").to_owned()
 }
-fn plain(node: &Node) -> bool {
-    node.directory && node.wire.path.is_none()
-}
 fn compare(tab: &TabConfig, first: &Node, second: &Node) -> Ordering {
-    if plain(first) != plain(second) {
-        return if plain(first) { Ordering::Less } else { Ordering::Greater };
-    }
     if first.wire.path.is_some() && second.wire.path.is_some() && first.wire.archived != second.wire.archived {
         return if first.wire.archived == Some(true) {
             Ordering::Greater
@@ -293,6 +287,22 @@ impl<'a> Tree<'a> {
             }
         }
     }
+    /// Replaces each directory without a document by its children.
+    fn flatten(&mut self, node: usize) {
+        let mut children = vec![];
+        for child in self.nodes[node].children.clone() {
+            self.flatten(child);
+            if self.nodes[child].directory && self.nodes[child].wire.path.is_none() {
+                children.extend(self.nodes[child].children.clone());
+            } else {
+                children.push(child);
+            }
+        }
+        for &child in &children {
+            self.nodes[child].parent = Some(node);
+        }
+        self.nodes[node].children = children;
+    }
     fn sort(&mut self, node: usize) {
         let mut children = self.nodes[node].children.clone();
         adaptive_sort(&mut children, |left, right| {
@@ -351,7 +361,7 @@ fn with_positional_parents(docs: &[DocMeta], tab: &TabConfig) -> Vec<DocMeta> {
         .collect()
 }
 
-/// A path tree of `docs`, rooted at the tab's folder.
+/// The top-level documents of `docs`, each nesting its family, without folder rows.
 pub fn build_tree(docs: &[DocMeta], tab: &TabConfig) -> Vec<DocNode> {
     let docs = with_positional_parents(docs, tab);
     let mut tree = Tree {
@@ -373,6 +383,7 @@ pub fn build_tree(docs: &[DocMeta], tab: &TabConfig) -> Vec<DocNode> {
     for child in tree.nodes[0].children.clone() {
         tree.compact(child);
     }
+    tree.flatten(0);
     tree.sort(0);
     tree.nodes[0].children.iter().map(|&id| tree.wire(id)).collect()
 }
@@ -400,7 +411,7 @@ mod tests {
         children(node).iter().find(|node| node.name == name).unwrap()
     }
     #[test]
-    fn nests_path_segments() {
+    fn lists_documents_without_folder_rows() {
         let tree = build_tree(
             &[
                 doc("docs/guides/intro.spec.md", "Introduction"),
@@ -408,16 +419,14 @@ mod tests {
             ],
             &specs(),
         );
-        assert_eq!(tree.len(), 1);
-        assert_eq!((&*tree[0].name, &*tree[0].kind), ("docs", "dir"));
         assert_eq!(
-            children(&tree[0]).iter().map(|node| (&*node.name, &*node.kind)).collect::<Vec<_>>(),
-            [("guides", "dir"), ("reference", "dir")]
-        );
-        let intro = &children(child(&tree[0], "guides"))[0];
-        assert_eq!(
-            (&*intro.kind, &*intro.name, intro.path.as_deref()),
-            ("leaf", "Introduction", Some("docs/guides/intro.spec.md"))
+            tree.iter()
+                .map(|node| (&*node.kind, &*node.name, node.path.as_deref()))
+                .collect::<Vec<_>>(),
+            [
+                ("leaf", "API", Some("docs/reference/api.spec.md")),
+                ("leaf", "Introduction", Some("docs/guides/intro.spec.md"))
+            ]
         );
     }
 
@@ -483,10 +492,8 @@ mod tests {
             ],
             &specs(),
         );
-        assert_eq!(tree.len(), 1);
-        assert_eq!((&*tree[0].kind, &*tree[0].name, tree[0].path.as_deref()), ("dir", "area", None));
-        assert_eq!(paths(children(child(&tree[0], "Area overview"))), ["area/linked.spec.md"]);
-        assert_eq!(child(&tree[0], "Elsewhere").path.as_deref(), Some("area/elsewhere.spec.md"));
+        assert_eq!(paths(&tree), ["area/area.spec.md", "area/elsewhere.spec.md"]);
+        assert_eq!(paths(children(&tree[0])), ["area/linked.spec.md"]);
     }
     #[test]
     fn two_umbrellas_in_a_directory_derive_no_parent() {
@@ -498,8 +505,7 @@ mod tests {
             ],
             &specs(),
         );
-        assert_eq!((&*tree[0].kind, &*tree[0].name), ("dir", "area"));
-        assert_eq!(paths(children(&tree[0])), ["area/a.spec.md", "area/b.spec.md", "area/leaf.spec.md"]);
+        assert_eq!(paths(&tree), ["area/a.spec.md", "area/b.spec.md", "area/leaf.spec.md"]);
     }
     #[test]
     fn absorbs_with_companion_of_linking_sibling() {
@@ -549,8 +555,8 @@ mod tests {
             ],
             &specs(),
         );
-        assert_eq!((&*tree[0].kind, &*tree[0].name, tree[0].path.as_deref()), ("dir", "settings", None));
-        assert_eq!(paths(children(&tree[0])), ["", "settings/settings.spec.md"]);
+        assert_eq!(paths(&tree), ["settings/notes/loose.spec.md", "settings/settings.spec.md"]);
+        assert_eq!(tree[1].children, None);
     }
     #[test]
     fn first_umbrella_by_path_represents_directory() {
@@ -600,7 +606,7 @@ mod tests {
             ],
             &specs(),
         );
-        let spec = &children(&tree[0])[0];
+        let spec = &tree[0];
         assert_eq!(spec.path.as_deref(), Some("graph/labels.spec.mdx"));
         assert_eq!(paths(children(spec)), ["graph/labels.KD-1-ownership.discovery.mdx"]);
     }
@@ -618,13 +624,11 @@ mod tests {
         assert_eq!(paths(children(&tree[0])), [".plan/guide.examples.md"]);
     }
     #[test]
-    fn orphan_companion_remains_in_directory() {
+    fn orphan_companion_is_listed() {
         let tree = build_tree(&[doc("guides/orphan.examples.md", "Orphan examples")], &specs());
-        assert_eq!(tree.len(), 1);
-        assert_eq!((&*tree[0].kind, &*tree[0].name), ("dir", "guides"));
         assert_eq!(
-            (&*children(&tree[0])[0].kind, children(&tree[0])[0].path.as_deref()),
-            ("examples", Some("guides/orphan.examples.md"))
+            tree.iter().map(|node| (&*node.kind, node.path.as_deref())).collect::<Vec<_>>(),
+            [("examples", Some("guides/orphan.examples.md"))]
         );
     }
     #[test]
@@ -643,8 +647,7 @@ mod tests {
     #[test]
     fn leaves_unlisted_parent_in_place() {
         let tree = build_tree(&[parent(doc("guides/child.spec.md", "Child"), "missing.spec.md")], &specs());
-        assert_eq!((&*tree[0].kind, &*tree[0].name), ("dir", "guides"));
-        assert_eq!(paths(children(&tree[0])), ["guides/child.spec.md"]);
+        assert_eq!(paths(&tree), ["guides/child.spec.md"]);
     }
     #[test]
     fn skips_ancestor_cycle() {
@@ -658,13 +661,6 @@ mod tests {
         assert_eq!(tree.len(), 1);
         assert_eq!(tree[0].path.as_deref(), Some("b.spec.md"));
         assert_eq!(paths(children(&tree[0])), ["a.spec.md"]);
-    }
-    #[test]
-    fn compacts_single_child_directory_chain() {
-        let tree = build_tree(&[doc("docs/architecture/specs/guide.spec.md", "Guide")], &specs());
-        assert_eq!(tree.len(), 1);
-        assert_eq!((&*tree[0].kind, &*tree[0].name), ("dir", "docs/architecture/specs"));
-        assert_eq!(paths(children(&tree[0])), ["docs/architecture/specs/guide.spec.md"]);
     }
     #[test]
     fn compaction_preserves_children_of_plan_index() {
@@ -709,7 +705,7 @@ mod tests {
         assert_eq!(paths(&tree), ["active/active.spec.md", "archived/archived.spec.md"]);
     }
     #[test]
-    fn sort_directories_case_insensitive_documents_and_archived_last() {
+    fn sort_case_insensitive_with_archived_last() {
         let tree = build_tree(
             &[
                 doc("zeta/item.spec.md", "Item"),
@@ -724,9 +720,9 @@ mod tests {
                 .map(|node| (&*node.name, &*node.kind, node.archived))
                 .collect::<Vec<_>>(),
             [
-                ("zeta", "dir", None),
                 ("Alpha", "leaf", None),
                 ("bravo", "leaf", None),
+                ("Item", "leaf", None),
                 ("Aardvark", "leaf", Some(true))
             ]
         );

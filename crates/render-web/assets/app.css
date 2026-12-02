@@ -758,27 +758,6 @@ select {
   font-weight: 600;
 }
 
-.tree-group {
-  margin-left: 0.625rem;
-  padding-left: 0.625rem;
-  border-left-width: 1px;
-}
-
-.tree-toggle {
-  flex-shrink: 0;
-  color: var(--muted);
-}
-
-.chevron {
-  width: 0.875rem;
-  height: 0.875rem;
-  transition: rotate 150ms var(--ease);
-}
-
-.tree-toggle[aria-expanded='true'] .chevron {
-  rotate: 90deg;
-}
-
 .match {
   display: flex;
   flex: 1;

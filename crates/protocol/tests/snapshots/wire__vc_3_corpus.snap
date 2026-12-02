@@ -14,26 +14,16 @@ expression: "redacted(&json, &root)"
       "name": "specs",
       "nodes": [
         {
-          "name": "spec",
-          "path": null,
-          "kind": "dir",
-          "status": null,
+          "name": "Spec Dialect Fixture",
+          "path": "spec/dialect.spec.mdx",
+          "kind": "leaf",
+          "status": {
+            "name": "accepted",
+            "known": true
+          },
           "archived": null,
           "companion": false,
-          "children": [
-            {
-              "name": "Spec Dialect Fixture",
-              "path": "spec/dialect.spec.mdx",
-              "kind": "leaf",
-              "status": {
-                "name": "accepted",
-                "known": true
-              },
-              "archived": null,
-              "companion": false,
-              "children": null
-            }
-          ]
+          "children": null
         }
       ]
     }

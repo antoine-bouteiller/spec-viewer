@@ -61,7 +61,7 @@ The user config holds every section. A worktree `.spec-viewer.toml` may set only
 `[[status]]`, and `[[chip]]`, which replace the user's lists, and edits to either apply without a
 restart. `crates/config/default.toml` lists every key.
 
-Each `[[tab]]` shows a path tree of the `.md` and `.mdx` files below its folder. A file belongs to
+Each `[[tab]]` lists the top-level `.md` and `.mdx` documents below its folder, without folder rows. A file belongs to
 the tab with the deepest folder containing it. A later layer's list replaces the whole
 list; the default is:
 

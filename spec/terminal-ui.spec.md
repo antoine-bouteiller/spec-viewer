@@ -126,11 +126,11 @@ Kind: type · Anchor: `crates/render-tui/src/tui/app.rs#App`
 Default keys, each a `[keys]` action ([CT-4]):
 
 ```text
-state: worktree, tab, doc, search, diff, expanded, navigator, panel, focus (sidebar|rail|document), scroll, pan
+state: worktree, tab, doc, search, diff, navigator, panel, focus (sidebar|rail|document), scroll, pan
 Tab / S-Tab   toggle focus           1 … 9    tabs in config order (keeps doc)
 w             worktree picker (clears doc)     /        search dialog ([CT-6])
 d             Diff toggle; disabled when changed documents are unknown
-↑↓ jk         move   → ← lh  expand / collapse; in the document, pan wide blocks 8 columns   Enter  open
+↑↓ jk         move   → ← lh  in the document, pan wide blocks 8 columns   Enter  open
 PgUp PgDn g G scroll document        f        hint mode (open link / copy xref)
 y / Y         copy absolute path / file name   e        sidebar / rail (open document only)
 o             open the current view in the web app (spec/web-ui.spec.md)
@@ -174,8 +174,9 @@ it; a tab without `kinds` matches every file. The defaults are `plans` for `.pla
 companions, then `specs` for the worktree with `spec` kinds and `examples` and `discovery`
 companions. Only listed files open.
 
-Tree semantics: every tab nests by path below its folder, compacts single-child directory chains,
-nests a spec under its parent, and lets an umbrella own a directory it fully explains. A spec's
+Tree semantics: every tab lists its top-level documents, without folder rows. A spec nests under
+its parent, and an umbrella owns a directory it fully explains; a nested document is reached
+through its family's rail. A spec's
 parent is its `parent-spec` when set, else by position: a leaf's is the only `kind: umbrella` spec
 in its directory, a sub-umbrella's the only one in the parent directory. A directory with two
 umbrellas gives no positional parent. A subfolder's `index.md` is a `plan` owning the other files there as
@@ -184,10 +185,9 @@ longest stem that has one, in `companions` order. `Diff` keeps the documents cha
 merge base with the remote `main`, committed, uncommitted, or untracked, and every Git-ignored file
 of a tab with a `folder`. It shows a
 flat list with paths and omits attached companions and an umbrella's leaves, listing the umbrella
-when one of its leaves changed. A document row never expands. A family member
-keeps its owner row current, and ancestors of the open document expand. `Diff` persists
+when one of its leaves changed. A family member keeps its owner row current. `Diff` persists
 across tab and worktree switches; `tui.diff` sets `Diff` at start-up. A tab without documents is
-hidden and its key ignored, unless all are empty; start-up and a corpus change select a shown tab. A worktree switch clears the document and expansion; a tab
+hidden and its key ignored, unless all are empty; start-up and a corpus change select a shown tab. A worktree switch clears the document; a tab
 switch keeps the open document and selects its row when the tab lists it. An archived document
 shows an `archived` chip in `status_unknown`. The header kind is the document's tree kind (`plan`,
 `phase`, `umbrella`, `leaf`, or a companion kind), then the name of the family owner it belongs to. The rail lists the nearest family's files
@@ -384,3 +384,4 @@ function through `/api/search` (`spec/web-ui.spec.md` `[CT-2]`).
 | 2026-10-30 | Drag and double-click copy document text without frame borders; the footer URL is an OSC 8 link; terminal title, synchronized frames, and the kitty keyboard flags | NG-2, CT-1, CT-2, CT-3, VC-2, C-4 | Better integration with Ghostty-based terminals such as Rex      |
 | 2026-11-02 | The terminal is a client of the daemon: the worktree file holds project sections only and applies live, `--config` is removed, and `--host` opens a remote worktree | Why, Design, CT-3, CT-4, CT-5, VC-7 | `spec/daemon.spec.md` `[C-7]` |
 | 2026-11-18 | `Diff` keeps the Git-ignored files of a tab with a `folder` | CT-2 | An ignored folder such as `.plan` never showed under `Diff` |
+| 2026-12-02 | The sidebar lists each tab's top-level documents without folder rows; rows no longer expand or collapse | CT-2 | Folders added depth without explaining the specs |

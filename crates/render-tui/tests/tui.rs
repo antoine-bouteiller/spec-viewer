@@ -464,14 +464,6 @@ fn vc_2_focus_scrolling_expansion_and_quit_state_transitions() {
     key(&mut app, KeyCode::Char('e'));
     assert!(!app.navigator);
     assert_eq!(app.focus, Focus::Document);
-    key(&mut app, KeyCode::Char('e'));
-    key(&mut app, KeyCode::Char('2'));
-    key(&mut app, KeyCode::Right);
-    assert!(app.rows().len() > 2);
-    key(&mut app, KeyCode::Right);
-    key(&mut app, KeyCode::Left);
-    key(&mut app, KeyCode::Left);
-    assert_eq!(app.rows().len(), 2);
     app.handle_key(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL));
     assert!(app.quit);
 }
