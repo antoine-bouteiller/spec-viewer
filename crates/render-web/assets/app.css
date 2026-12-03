@@ -948,7 +948,7 @@ select {
   grid-column: 2;
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   gap: 0.75rem;
 }
 
@@ -998,7 +998,6 @@ select {
 }
 
 .doc-kind {
-  margin-top: 0.5rem;
   color: var(--muted);
   font-size: 13px;
 }
