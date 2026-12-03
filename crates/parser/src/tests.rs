@@ -274,6 +274,31 @@ fn bracketed_text_xrefs_drop_brackets() {
 }
 
 #[test]
+fn bracketed_text_xrefs_keep_subreferences() {
+    let document = render("[CT-5.1] Library, [KD-3.2 and [CT-5].");
+    assert_eq!(
+        document.blocks[0],
+        Block::Paragraph(vec![
+            Inline::Xref {
+                id: "CT-5.1".into(),
+                family: "ct".into()
+            },
+            Inline::Text(" Library, [".into()),
+            Inline::Xref {
+                id: "KD-3".into(),
+                family: "kd".into()
+            },
+            Inline::Text(".2 and ".into()),
+            Inline::Xref {
+                id: "CT-5".into(),
+                family: "ct".into()
+            },
+            Inline::Text(".".into()),
+        ])
+    );
+}
+
+#[test]
 fn template_xrefs_require_brackets() {
     let document = render("`[C-N+1]` `[VC-N.1]` `[PREFIX-N]` [C-N] [KD-N+12] C-N C-N+1 [C-N+] [C-Nx] `[C-M]`");
     assert_eq!(

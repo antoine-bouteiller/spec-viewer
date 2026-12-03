@@ -202,6 +202,20 @@ fn placeholder(value: &str) -> Option<usize> {
     let count = offset.bytes().take_while(u8::is_ascii_digit).count();
     (count > 0).then_some(2 + count)
 }
+/// Extends a bracketed id spanning `start..end` over a `.<digits>` subreference, as in `[KD-3.1]`.
+fn subreference(value: &str, start: usize, end: usize) -> usize {
+    let bytes = value.as_bytes();
+    let count = value
+        .get(end..)
+        .and_then(|rest| rest.strip_prefix('.'))
+        .map_or(0, |rest| rest.bytes().take_while(u8::is_ascii_digit).count());
+    let opened = start > 0 && bytes[start - 1] == b'[';
+    if opened && count > 0 && bytes.get(end + 1 + count) == Some(&b']') {
+        end + 1 + count
+    } else {
+        end
+    }
+}
 fn word(byte: u8) -> bool {
     byte.is_ascii_alphanumeric() || byte == b'_'
 }
@@ -216,12 +230,12 @@ fn chipify(value: &str) -> Vec<Inline> {
                 let rest = value.get(index..)?;
                 let number = rest.strip_prefix(prefix)?.strip_prefix('-')?;
                 let count = number.bytes().take_while(u8::is_ascii_digit).count();
-                let end = index + prefix.len() + 1 + count;
+                let end = subreference(value, index, index + prefix.len() + 1 + count);
                 if (1..=4).contains(&count) && (end == bytes.len() || !word(bytes[end])) {
                     return Some((end, *prefix));
                 }
                 let count = placeholder(number)?;
-                let end = index + prefix.len() + 1 + count;
+                let end = subreference(value, index, index + prefix.len() + 1 + count);
                 if index > 0 && bytes[index - 1] == b'[' && bytes.get(end) == Some(&b']') {
                     Some((end, *prefix))
                 } else {
