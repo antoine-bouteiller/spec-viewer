@@ -137,7 +137,7 @@ aliases = ["planned", "todo"]
 color = "yellow"
 [[status]]
 name = "amended"
-color = "yellow"
+color = "magenta"
 [[status]]
 name = "ready"
 aliases = ["review"]

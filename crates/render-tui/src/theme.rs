@@ -151,7 +151,7 @@ mod tests {
             );
             let statuses = [
                 ("draft", Color::Yellow),
-                ("amended", Color::Yellow),
+                ("amended", Color::Magenta),
                 ("ready", Color::Blue),
                 ("accepted", Color::Blue),
                 ("converging", Color::Blue),
