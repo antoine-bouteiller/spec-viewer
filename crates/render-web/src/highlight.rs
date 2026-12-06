@@ -28,6 +28,8 @@ fn syntax(lang: &str) -> Option<&'static SyntaxReference> {
         "kotlin" | "kt" | "kts" => "kt",
         "sql" => "sql",
         "rs" | "rust" => "rs",
+        "go" | "golang" => "go",
+        "proto" | "protobuf" => "proto",
         "diff" => "diff",
         "md" | "markdown" => "md",
         _ => return None,
@@ -96,6 +98,18 @@ mod tests {
     fn rust_fences_are_highlighted() {
         for lang in ["rust", "rs"] {
             assert!(super::code(Some(lang), "fn main() {}").contains("\"><pre class=\"hl\">"), "{lang}");
+        }
+    }
+
+    #[test]
+    fn go_and_proto_fences_are_highlighted() {
+        for (lang, source) in [
+            ("go", "func main() {}"),
+            ("golang", "func main() {}"),
+            ("proto", "message A {}"),
+            ("protobuf", "message A {}"),
+        ] {
+            assert!(super::code(Some(lang), source).contains("\"><pre class=\"hl\">"), "{lang}");
         }
     }
 }

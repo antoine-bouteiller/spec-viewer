@@ -32,6 +32,8 @@ fn syntax(lang: &str) -> Option<&'static SyntaxReference> {
         "kotlin" | "kt" | "kts" => "kt",
         "sql" => "sql",
         "rs" | "rust" => "rs",
+        "go" | "golang" => "go",
+        "proto" | "protobuf" => "proto",
         "diff" => "diff",
         "md" | "markdown" => "md",
         "text" | "txt" | "plain" | "plaintext" => return Some(SYNTAXES.find_syntax_plain_text()),
@@ -99,6 +101,10 @@ mod tests {
             "kts",
             "rs",
             "rust",
+            "go",
+            "golang",
+            "proto",
+            "protobuf",
         ] {
             let lines = highlight::tokens(source, language).unwrap();
             assert_eq!(
