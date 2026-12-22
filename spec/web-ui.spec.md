@@ -171,7 +171,7 @@ outside a text field, or a click on the search line, opens a modal dialog that q
 `clear` clears, and `close` or a click outside closes; Esc closes only while `close` binds it.
 The search line's key and the dialog footer show the first key of each action. A reload event
 reruns an open search. A missing `wt` selects the first project's main worktree and keeps `doc`; an unlisted one loads
-and then appears in the dropdown, which groups each project's worktrees and labels remote ones with
+without appearing in the dropdown, which lists registered projects (`spec/daemon.spec.md` `[KD-18.1]`), groups each project's worktrees and labels remote ones with
 their host. A focused tree row moves with `keys.up` and `keys.down` and opens with `keys.open`; the defaults
 add `j` and `k` to the arrows.
 `keys.toggle_panel` (default `b`) outside a text field, or the button right of the theme selector, slides
@@ -247,3 +247,4 @@ manually in a browser.
 | 2026-11-26 | Mermaid diagrams render with Pele from jsDelivr instead of `mermaid@12` | Design | Smaller renderer and CSS theming |
 | 2026-12-02 | The document header spans the rail and the page; the collapsed sidebar slides out and its button moves left of the title; the rail separates files from sections | CT-3 | Layout follows the Phoenix SDD viewer |
 | 2026-12-02 | Tree rows no longer expand or collapse | CT-3 | The tree has no folder rows (`spec/terminal-ui.spec.md` `[CT-2]`) |
+| 2026-12-22 | Opening an unlisted worktree no longer adds its project to the dropdown | CT-3 | `spec-viewer init` registers projects (`spec/daemon.spec.md` `[KD-18.1]`) |

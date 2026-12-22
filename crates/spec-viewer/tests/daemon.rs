@@ -7,7 +7,7 @@ use std::{
 };
 
 use spec_viewer_protocol::Client;
-use support::{Host, repository, wait_until};
+use support::{Host, git, repository, wait_until};
 
 #[test]
 fn vc_1_concurrent_clients_start_one_daemon_and_share_it() {
@@ -32,6 +32,41 @@ fn vc_1_concurrent_clients_start_one_daemon_and_share_it() {
             .count()
     };
     wait_until("one daemon", || count() == 1);
+}
+
+#[test]
+fn vc_13_init_registers_the_repository_of_a_nested_or_linked_folder_once() {
+    let base = support::base();
+    let host = Host::new(base.path(), "host");
+    let root = repository(&base.path().join("r"), None);
+    let commit = [
+        "-c",
+        "user.name=t",
+        "-c",
+        "user.email=t@t",
+        "commit",
+        "-q",
+        "--allow-empty",
+        "-m",
+        "x",
+    ];
+    git(&root, &commit);
+    let linked = root.with_file_name("linked");
+    git(&root, &["worktree", "add", "-qb", "linked", linked.to_str().unwrap()]);
+    for folder in [root.join(".plan"), linked] {
+        let output = host.command(&["init"]).current_dir(folder).output().unwrap();
+        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+        assert_eq!(
+            String::from_utf8_lossy(&output.stdout),
+            format!("Registered r ({})\n", root.display())
+        );
+    }
+    let projects = host.client().projects(None).unwrap();
+    assert_eq!(projects.iter().map(|project| &project.path).collect::<Vec<_>>(), [&root]);
+
+    let output = host.command(&["init"]).current_dir(base.path()).output().unwrap();
+    assert_eq!(output.status.code(), Some(1));
+    assert_eq!(String::from_utf8_lossy(&output.stderr), "spec-viewer: not inside a Git worktree\n");
 }
 
 #[test]

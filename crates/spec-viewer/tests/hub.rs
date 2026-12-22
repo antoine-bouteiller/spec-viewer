@@ -31,6 +31,9 @@ fn vc_4_a_remote_worktree_is_served_by_its_own_daemon_with_live_reload() {
     let worktree = &resolved.project.worktrees[resolved.worktree];
     assert_eq!((worktree.host.as_deref(), worktree.path.as_path()), (Some("box"), b.as_path()));
     let recorded = |host: &Host| std::fs::read_to_string(host.known_file()).unwrap_or_default();
+    assert!(!recorded(&remote).contains(&b.display().to_string()), "{}", recorded(&remote));
+    let registered = client.register(Some("box"), &b).unwrap();
+    assert_eq!(registered.worktrees[0].host.as_deref(), Some("box"));
     assert!(recorded(&remote).contains(&b.display().to_string()), "{}", recorded(&remote));
     assert!(!recorded(&local).contains(&b.display().to_string()));
 
@@ -106,6 +109,7 @@ fn vc_10_a_remote_clone_joins_the_local_project_by_origin() {
     let client = local.daemon().connect().unwrap();
     wait_connected(&client, "box");
 
+    client.register(None, &a).unwrap();
     let resolved = client.resolve(None, &a).unwrap();
     let worktrees: Vec<_> = resolved
         .project
@@ -137,7 +141,7 @@ fn vc_11_a_remote_clone_follows_the_local_worktree_config() {
     local.write_user(&remote.host_entry("box"));
     let client = local.daemon().connect().unwrap();
     wait_connected(&client, "box");
-    client.resolve(None, &a).unwrap();
+    client.register(None, &a).unwrap();
 
     assert_eq!(tabs(&client.corpus(Some("box"), &b).unwrap()), ["notes"]);
     let watch = client.watch(Some("box"), &b).unwrap();
@@ -169,7 +173,7 @@ fn a_followed_override_survives_broken_files_and_reconnection() {
     let daemon = local.daemon();
     let client = daemon.connect().unwrap();
     wait_connected(&client, "box");
-    client.resolve(None, &a).unwrap();
+    client.register(None, &a).unwrap();
     assert_eq!(
         tabs(&client.corpus(Some("box"), &b).unwrap()),
         ["notes"],
@@ -223,7 +227,7 @@ fn a_local_clone_found_later_is_followed_and_a_symlinked_root_takes_its_override
     let watch = client.watch(Some("box"), &b).unwrap();
     assert_eq!(daemon.followed_configs(), 0);
     write(&b, ".spec-viewer.toml", "[theme]\nmode = 'dark'\n");
-    client.resolve(None, &a).unwrap();
+    client.register(None, &a).unwrap();
     let resolved = client.resolve(Some("box"), &link).unwrap();
     assert_eq!(
         resolved.project.path, a,

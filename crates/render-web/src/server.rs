@@ -178,7 +178,7 @@ fn failure(error: &Error) -> Reply {
         Error::NotFound => text(404, "not found"),
         Error::UnknownHost => text(404, "unknown host"),
         Error::HostUnreachable { message } => text(502, message),
-        Error::Config { .. } | Error::Protocol { .. } => text(500, &error.to_string()),
+        Error::Config { .. } | Error::NotSaved { .. } | Error::Protocol { .. } => text(500, &error.to_string()),
     }
 }
 
@@ -233,8 +233,7 @@ impl State {
         reply.send(&mut stream);
     }
 
-    /// The worktree that `Resolve` finds for `wt` on `host`, resolved again on `refresh`. Resolving
-    /// adds its project to that host's known projects.
+    /// The worktree that `Resolve` finds for `wt` on `host`, resolved again on `refresh`.
     fn target(&self, query: &Query, refresh: bool) -> Result<Target, Reply> {
         let wt = query.get("wt").ok_or_else(|| text(403, "forbidden"))?;
         let host = query.get("host").filter(|host| !host.is_empty());

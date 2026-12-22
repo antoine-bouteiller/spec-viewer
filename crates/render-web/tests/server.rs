@@ -86,7 +86,8 @@ fn get_as(address: SocketAddr, target: &str, host: &str) -> (u16, String) {
 #[test]
 fn serves_client_api_and_confines_reads() {
     let (_directory, root) = repository();
-    let address = start(None).address;
+    let gateway = start(None);
+    let address = gateway.address;
     let wt = root.display();
 
     let (status, index) = get(address, "/");
@@ -117,7 +118,7 @@ fn serves_client_api_and_confines_reads() {
     assert_eq!(docs["tabs"][0]["nodes"][0]["status"]["name"], "done");
     assert_eq!(docs["tabs"][0]["nodes"][0]["status"]["known"], true);
 
-    // Opening a worktree adds its project to the known ones.
+    gateway.daemon.connect().unwrap().register(None, &root).unwrap();
     let (_, projects) = get(address, "/api/projects");
     let projects: serde_json::Value = serde_json::from_str(&projects).unwrap();
     assert_eq!(projects["projects"][0]["worktrees"][0]["path"], wt.to_string());

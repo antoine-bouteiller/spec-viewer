@@ -142,6 +142,14 @@ impl Client {
         }
     }
 
+    /// Adds the project containing `root` to the host's registered projects.
+    pub fn register(&self, host: Option<&str>, root: &Path) -> Result<Project, Error> {
+        match self.call(host, Request::Register { root: root.into() })? {
+            Response::Project(project) => Ok(project),
+            other => Err(unexpected(&other)),
+        }
+    }
+
     pub fn resolve(&self, host: Option<&str>, root: &Path) -> Result<Resolved, Error> {
         match self.call(host, Request::Resolve { root: root.into() })? {
             Response::Resolved(resolved) => Ok(resolved),

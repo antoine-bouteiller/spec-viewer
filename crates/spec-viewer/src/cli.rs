@@ -10,6 +10,8 @@ pub enum Command {
         host: Option<String>,
         theme: Option<Theme>,
     },
+    /// Adds the project containing `root` to this host's registered projects.
+    Init { root: PathBuf },
     /// Runs this host's daemon, exiting after `idle_exit` seconds without clients when set.
     Daemon { idle_exit: Option<u64> },
     /// Relays stdio to this host's daemon, starting it when none runs.
@@ -29,6 +31,15 @@ pub fn parse(args: &[String]) -> Result<Command, String> {
             ["--idle-exit"] => Err("invalid --idle-exit: ".into()),
             [option, ..] => Err(format!("unexpected daemon argument: {option}")),
         };
+    }
+    if args.first().is_some_and(|arg| arg == "init") {
+        return match &args[1..] {
+            [] => resolve_root("."),
+            [option, ..] if option.starts_with("--") => Err(format!("unknown option: {option}")),
+            [root] => resolve_root(root),
+            [_, argument, ..] => Err(format!("unexpected argument: {argument}")),
+        }
+        .map(|root| Command::Init { root });
     }
     let mut root = None;
     let mut host = None;
@@ -120,6 +131,16 @@ mod tests {
             parse(&args(&["daemon", "--stdio", "--idle-exit", "1"])).unwrap_err(),
             "unexpected daemon argument: --stdio"
         );
+    }
+
+    #[test]
+    fn init_takes_an_optional_root() {
+        let current = std::fs::canonicalize(".").unwrap();
+        assert_eq!(parse(&args(&["init"])), Ok(Command::Init { root: current.clone() }));
+        assert_eq!(parse(&args(&["init", "."])), Ok(Command::Init { root: current }));
+        assert_eq!(parse(&args(&["init", "--host"])).unwrap_err(), "unknown option: --host");
+        assert_eq!(parse(&args(&["init", ".", "x"])).unwrap_err(), "unexpected argument: x");
+        assert_eq!(parse(&args(&["init", "missing"])).unwrap_err(), "cannot resolve root: missing");
     }
 
     #[test]

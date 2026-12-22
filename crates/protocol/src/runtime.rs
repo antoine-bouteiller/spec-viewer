@@ -125,8 +125,8 @@ mod tests {
         fs::set_permissions(runtime.dir(), fs::Permissions::from_mode(0o755)).unwrap();
         let error = runtime.prepare().unwrap_err();
         assert!(error.to_string().contains(&runtime.dir().display().to_string()), "{error}");
-        assert_eq!(runtime.socket(), runtime.dir().join("daemon-v1.sock"));
-        assert_eq!(runtime.lock(), runtime.dir().join("daemon-v1.lock"));
+        assert_eq!(runtime.socket(), runtime.dir().join("daemon-v2.sock"));
+        assert_eq!(runtime.lock(), runtime.dir().join("daemon-v2.lock"));
     }
 
     #[test]

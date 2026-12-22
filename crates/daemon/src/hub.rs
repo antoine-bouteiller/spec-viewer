@@ -34,7 +34,7 @@ pub(crate) struct Hub {
     forwards: Mutex<HashMap<(u64, u64), Forward>>,
     /// A watcher per local config file that a forwarded watch's override follows.
     followed: Mutex<HashMap<PathBuf, Watcher>>,
-    /// The origin of each known local project path.
+    /// The origin of each registered local project path.
     origins: Mutex<HashMap<PathBuf, Option<String>>>,
 }
 
@@ -147,7 +147,7 @@ impl Hub {
         self.hosts.iter().find(|host| host.name == name)
     }
 
-    /// Every connected host's known projects, tagged with the host, in config order.
+    /// Every connected host's registered projects, tagged with the host, in config order.
     fn remote_projects(&self, except: Option<&str>) -> Vec<Project> {
         let mut projects = Vec::new();
         for host in self.hosts.iter().filter(|host| Some(host.name.as_str()) != except) {
@@ -184,7 +184,7 @@ impl Hub {
         merge(group).into_iter().next().expect("the merged project")
     }
 
-    /// The known local project with `origin`, freshly listed.
+    /// The registered local project with `origin`, freshly listed.
     fn local_with_origin(&self, daemon: &Daemon, origin: &str) -> Option<Project> {
         for path in daemon.known.paths() {
             let cached = self.origins.lock().expect("origins").get(&path).cloned();
@@ -257,6 +257,11 @@ impl Hub {
                 let project = client.project(None, &key)?;
                 host.learn(&project);
                 Ok(Response::Project(self.merged(daemon, host.tag(project), Some(name))))
+            }
+            Request::Register { root } => {
+                let project = client.register(None, &root)?;
+                host.learn(&project);
+                Ok(Response::Project(host.tag(project)))
             }
             Request::Projects => {
                 let projects = client.projects(None)?;
@@ -358,7 +363,7 @@ impl Hub {
     }
 
     /// Makes `worktree` on `host` read the local main worktree's `.spec-viewer.toml` when its
-    /// project has a local clone, and its own file otherwise. Returns whether that changed, and the
+    /// project has a registered local clone, and its own file otherwise. Returns whether that changed, and the
     /// local file it reads.
     fn ensure_override(
         &self,

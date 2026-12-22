@@ -1,6 +1,6 @@
-//! The project paths a daemon has resolved, kept across restarts in `projects.toml`.
+//! The project paths registered with a daemon, kept across restarts in `projects.toml`.
 use std::{
-    fs,
+    fs, io,
     path::{Path, PathBuf},
     sync::Mutex,
 };
@@ -22,7 +22,7 @@ pub fn known_file() -> Option<PathBuf> {
 }
 
 impl Known {
-    /// A missing or malformed file starts empty; `None` records nothing.
+    /// A missing or malformed file starts empty; `None` keeps the list in memory.
     pub(crate) fn load(file: Option<PathBuf>) -> Self {
         let paths = file
             .as_deref()
@@ -44,27 +44,32 @@ impl Known {
         self.paths.lock().expect("known projects").clone()
     }
 
-    /// An unwritable state directory only costs the list across restarts.
-    pub(crate) fn record(&self, path: &Path) {
+    /// A path that cannot be saved is not listed either.
+    pub(crate) fn record(&self, path: &Path) -> io::Result<()> {
         let mut paths = self.paths.lock().expect("known projects");
         if paths.iter().any(|known| known == path) {
-            return;
+            return Ok(());
         }
-        paths.push(path.to_path_buf());
+        let mut next = paths.clone();
+        next.push(path.to_path_buf());
         if let Some(file) = &self.file {
-            let projects = paths
-                .iter()
-                .map(|path| Value::String(path.to_string_lossy().into_owned()))
-                .collect();
-            let table = Table::from_iter([("projects".to_owned(), Value::Array(projects))]);
-            if let Some(directory) = file.parent() {
-                let _ = fs::create_dir_all(directory);
-            }
-            if let Err(error) = fs::write(file, table.to_string()) {
-                eprintln!("spec-viewer: cannot record known projects in {}: {error}", file.display());
-            }
+            save(file, &next).map_err(|error| io::Error::new(error.kind(), format!("cannot write {}: {error}", file.display())))?;
         }
+        *paths = next;
+        Ok(())
     }
+}
+
+fn save(file: &Path, paths: &[PathBuf]) -> io::Result<()> {
+    let projects = paths
+        .iter()
+        .map(|path| Value::String(path.to_string_lossy().into_owned()))
+        .collect();
+    let table = Table::from_iter([("projects".to_owned(), Value::Array(projects))]);
+    if let Some(directory) = file.parent() {
+        fs::create_dir_all(directory)?;
+    }
+    fs::write(file, table.to_string())
 }
 
 #[cfg(test)]
@@ -76,11 +81,22 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let file = directory.path().join("state/spec-viewer/projects.toml");
         let known = Known::load(Some(file.clone()));
-        known.record(Path::new("/a"));
-        known.record(Path::new("/b"));
-        known.record(Path::new("/a"));
+        known.record(Path::new("/a")).unwrap();
+        known.record(Path::new("/b")).unwrap();
+        known.record(Path::new("/a")).unwrap();
         assert_eq!(Known::load(Some(file.clone())).paths(), [PathBuf::from("/a"), PathBuf::from("/b")]);
         fs::write(&file, "projects = [").unwrap();
         assert!(Known::load(Some(file)).paths().is_empty());
+    }
+
+    #[test]
+    fn a_path_that_cannot_be_saved_is_an_error_and_stays_unlisted() {
+        let directory = tempfile::tempdir().unwrap();
+        fs::write(directory.path().join("state"), "a file").unwrap();
+        let file = directory.path().join("state/projects.toml");
+        let known = Known::load(Some(file.clone()));
+        let error = known.record(Path::new("/a")).unwrap_err();
+        assert!(error.to_string().contains(&file.display().to_string()), "{error}");
+        assert!(known.paths().is_empty());
     }
 }

@@ -12,10 +12,12 @@ pane beside an agent, or anywhere a browser is out of reach.
 
 ```sh
 spec-viewer [ROOT] [--host NAME] [--theme light|dark]
+spec-viewer init [ROOT]
 spec-viewer daemon [--stdio | --idle-exit SECONDS]
 ```
 
 - `ROOT` defaults to the current directory.
+- `init` adds the repository containing `ROOT` to the web app's projects. Opening a repository does not.
 - `--host` opens `ROOT`, an absolute path, on a configured remote host.
 - `--theme` overrides the configured light or dark mode.
 
@@ -30,8 +32,8 @@ copies a word.
 One daemon per machine reads the corpus for every terminal and browser. `spec-viewer` starts it
 when none runs, as `spec-viewer daemon --idle-exit 300`, and it exits five minutes after its last
 client. Run `spec-viewer daemon` under launchd or systemd to keep one up. Its socket, lock, and log
-live in `$XDG_RUNTIME_DIR/spec-viewer/` (else `$TMPDIR/spec-viewer-<uid>/`), and the projects it
-has opened in `$XDG_STATE_HOME/spec-viewer/projects.toml` (else `~/.local/state/spec-viewer/`).
+live in `$XDG_RUNTIME_DIR/spec-viewer/` (else `$TMPDIR/spec-viewer-<uid>/`), and the projects
+registered with `spec-viewer init` in `$XDG_STATE_HOME/spec-viewer/projects.toml` (else `~/.local/state/spec-viewer/`).
 
 The daemon serves the web app at `http://localhost:4747`, for every project and host; the terminal
 footer shows the URL, linked with OSC 8, and `o` opens the current view there. A port held by
@@ -54,9 +56,9 @@ ssh = "devbox"      # runs: ssh -T devbox spec-viewer daemon --stdio
 # command = ["kubectl", "exec", "-i", "pod", "--", "spec-viewer", "daemon", "--stdio"]  # instead of ssh
 ```
 
-A remote clone of a local project, matched by `remote.origin.url`, shows as one more worktree of
-it, in the terminal picker and the web dropdown, and follows the local `.spec-viewer.toml`. Remote
-documents take the statuses, tabs, and chips of your user config.
+Run `spec-viewer init` on a host to list a repository of it. A remote clone of a registered local
+project, matched by `remote.origin.url`, shows as one more worktree of it in the web dropdown, and
+follows the local `.spec-viewer.toml`. Remote documents take the statuses, tabs, and chips of your user config.
 
 ### Config
 

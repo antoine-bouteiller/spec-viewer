@@ -746,10 +746,6 @@ const loadDocs = async () => {
     if (here() === at) {
       state.docs = docs
       state.docsError = null
-      // Opening a worktree adds its project to the known ones.
-      if (!worktree()) {
-        void loadProjects()
-      }
     }
   } catch (error) {
     if (here() === at) {

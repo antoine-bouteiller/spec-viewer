@@ -24,7 +24,7 @@ fn redacted(json: &str, root: &Path) -> String {
 
 #[test]
 fn vc_3_opened_and_corpus_match_their_snapshots_and_round_trip() {
-    assert_eq!(PROTOCOL, 1, "a protocol bump re-pins the snapshots");
+    assert_eq!(PROTOCOL, 2, "a protocol bump re-pins the snapshots");
     let (_directory, root) = fixture();
     let library = Library::new(ParseConfig::default());
     let opened = library.open(&root, "spec/dialect.spec.mdx").unwrap();

@@ -34,6 +34,13 @@ fn vc_6_the_gateway_serves_a_remote_document_and_lists_its_worktree() {
     assert_eq!(status, 200, "{doc}");
     assert_eq!(doc["meta"]["title"], "Alpha");
     let (_, projects) = get(port, "/api/projects", &host);
+    assert_eq!(
+        projects["projects"],
+        serde_json::json!([]),
+        "opening a document does not register its project"
+    );
+    client.register(Some("box"), &b).unwrap();
+    let (_, projects) = get(port, "/api/projects", &host);
     let worktrees = &projects["projects"][0]["worktrees"];
     assert_eq!(worktrees[0]["host"], "box", "{projects}");
     assert_eq!(worktrees[0]["path"], b.display().to_string());

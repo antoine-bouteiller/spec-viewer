@@ -35,7 +35,10 @@ fn vc_3_a_client_of_another_protocol_gets_a_protocol_error() {
         receive::<DaemonMessage>(&mut reader).unwrap(),
         Some(DaemonMessage::Response {
             id: 0,
-            result: Err(Error::Protocol { daemon: 1, client: 0 })
+            result: Err(Error::Protocol {
+                daemon: PROTOCOL,
+                client: 0
+            })
         })
     );
     served.join().unwrap();
@@ -109,16 +112,19 @@ fn vc_8_a_worktree_file_with_user_sections_fails_resolve_naming_the_file() {
 }
 
 #[test]
-fn vc_12_known_projects_survive_a_restart_while_they_resolve() {
+fn vc_12_only_registered_projects_are_listed_and_survive_a_restart_while_they_resolve() {
     let fixture = Fixture::new("");
     let root = repository(fixture.base.path(), "b");
-    let resolved = {
+    let registered = {
         let client = fixture.daemon().connect().unwrap();
-        assert!(client.projects(None).unwrap().is_empty());
-        client.resolve(None, &root).unwrap()
+        client.resolve(None, &root).unwrap();
+        assert!(client.projects(None).unwrap().is_empty(), "opening a project does not register it");
+        assert_eq!(client.register(None, fixture.base.path()).unwrap_err(), Error::NotAProject);
+        client.register(None, &root.join("spec")).unwrap();
+        client.register(None, &root).unwrap()
     };
     let client = fixture.daemon().connect().unwrap();
-    assert_eq!(client.projects(None).unwrap(), [resolved.project]);
+    assert_eq!(client.projects(None).unwrap(), [registered]);
     std::fs::remove_dir_all(&root).unwrap();
     assert!(client.projects(None).unwrap().is_empty());
 }

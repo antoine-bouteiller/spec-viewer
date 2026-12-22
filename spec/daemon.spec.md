@@ -1,6 +1,6 @@
 ---
 title: Daemon
-status: implemented
+status: amended
 author: Antoine Bouteiller
 date: 2026-11-02
 module:
@@ -68,7 +68,7 @@ flowchart LR
 | `[KD-9]` Stdio relay          | `spec-viewer daemon --stdio` relays stdin and stdout to its host's socket, spawning the daemon per `[KD-6]`                                                                                                                                                                                             | Remote terminal sessions and the hub share one daemon, one watch, and one cache per worktree                                              |
 | `[KD-10]` Routing             | A request names `host`; `None` is the receiving daemon. The hub forwards with `host: None`; a request with a host reaching a daemon with no such `[[host]]` fails `UnknownHost`                                                                                                                         | Enforces `[NG-5]` without a hop count                                                                                                     |
 | `[KD-11]` Watches             | One debounced watch per worktree, shared by every subscriber and dropped with the last one; it also covers the user config and the worktree `.spec-viewer.toml`                                                                                                                                         | N clients cost one `notify` watcher                                                                                                       |
-| `[KD-12.2]` Config source     | User settings come from the user config of the host the frontend runs on. Repository settings come from the worktree's own `.spec-viewer.toml`, except that a remote worktree of a project with a local worktree reads the local main worktree's file, live                                             | The clones share one repository, so the local copy is the one being edited; herdr likewise applies the client's settings on every machine |
+| `[KD-12.2]` Config source     | User settings come from the user config of the host the frontend runs on. Repository settings come from the worktree's own `.spec-viewer.toml`, except that a remote worktree of a project with a registered local clone reads the local main worktree's file, live                                             | The clones share one repository, so the local copy is the one being edited; herdr likewise applies the client's settings on every machine |
 | ~~`[KD-12.1]` Config source~~ | ~~User settings come from the user config of the host the frontend runs on, on every host it browses; repository settings come from the worktree's `.spec-viewer.toml`, wherever it is (`[CT-5]`)~~                                                                                                     | ~~Herdr does the same: the client's theme and keys apply on every machine, and nothing is copied to remote hosts~~                        |
 | ~~`[KD-12]` Config split~~    | ~~The daemon reads project sections; frontends read frontend sections (`[CT-5]`)~~                                                                                                                                                                                                                      | ~~A shared daemon cannot apply one session's `--config` or `--theme`~~                                                                    |
 | `[KD-13]` Config reload       | A change to a project-section file reloads that worktree's config and emits `Changed`                                                                                                                                                                                                                   | A long-lived daemon would otherwise keep a stale config until it exits                                                                    |
@@ -77,7 +77,8 @@ flowchart LR
 | `[KD-16.1]` Config layers     | A connection's `Hello` carries the project sections of its host's user config, or `None` for the daemon's own. `Override` replaces a worktree's file for that connection. The hub sends its own user layer and the overrides of `[KD-12.2]`. A daemon keeps one `Library` per distinct effective config | Two frontends on different hosts browsing one remote daemon each keep their own statuses and tabs                                         |
 | ~~`[KD-16]` User layers~~     | ~~A connection's `Hello` carries the project sections of its host's user config, or `None` for the daemon's own. The hub sends its own layer, and a daemon keeps one `Library` per distinct layer~~                                                                                                     | ~~Two frontends on different hosts browsing one remote daemon each keep their own statuses and tabs~~                                     |
 | `[KD-17]` Project identity    | Projects on different hosts with the same normalized `remote.origin.url` merge into one project whose worktrees carry their `host`. A local project leads the merge; a project without `origin` never merges                                                                                            | A remote clone reads as one more worktree of the project the user knows                                                                   |
-| `[KD-18]` Known projects      | Each daemon records the project paths it resolves in `$XDG_STATE_HOME/spec-viewer/projects.toml` (else `~/.local/state/spec-viewer/`). `Projects` lists those that still resolve                                                                                                                        | The dropdown and merged projects survive idle exit and restarts                                                                           |
+| `[KD-18.1]` Registered projects | `spec-viewer init` registers a repository with its host's daemon, which saves the main worktree's path in `$XDG_STATE_HOME/spec-viewer/projects.toml` (else `~/.local/state/spec-viewer/`). `Projects` lists those that still resolve. Resolving or opening a worktree registers nothing | The dropdown holds only the repositories the user chose, and survives idle exit and restarts |
+| ~~`[KD-18]` Known projects~~ | ~~Each daemon records the project paths it resolves in `$XDG_STATE_HOME/spec-viewer/projects.toml` (else `~/.local/state/spec-viewer/`). `Projects` lists those that still resolve~~ | ~~The dropdown and merged projects survive idle exit and restarts~~ |
 
 ## Outcome
 
@@ -89,16 +90,18 @@ flowchart LR
   snapshot, so a new frontend renders them itself. — demonstrated by `[VC-3]`
 - `[SO-4]` The web app is served at `http://localhost:4747` for every project and host, with the
   host in the URL. A URL opens any worktree on its host, and the worktree dropdown lists every
-  project opened on each host. — demonstrated by `[VC-6]`
+  project registered on each host. — demonstrated by `[VC-6]`
 - `[SO-5]` An edit to a worktree's `.spec-viewer.toml` or the user config's project sections
   applies to open frontends without restarting. — demonstrated by `[VC-7]`
 - `[SO-6]` `ports.toml`, `[web] bind`, `cert`, `key`, the TLS code, `--config`, and frontend
   sections in a worktree `.spec-viewer.toml` are removed.
   — demonstrated by `[VC-8]`
 - `[SO-7.1]` A remote host shows documents with the statuses, tabs, and chips of the local user
-  config. A remote clone of a local project appears as one more worktree of it, in the terminal
-  picker and the web dropdown, and follows the local `.spec-viewer.toml` as it is edited.
+  config. A remote clone of a registered local project appears as one more worktree of it in the web
+  dropdown, and follows the local `.spec-viewer.toml` as it is edited.
   — demonstrated by `[VC-9]`, `[VC-10]`, `[VC-11]`, `[VC-12]`
+- `[SO-8]` `spec-viewer init` is the only way to add a repository to a host's projects.
+  — demonstrated by `[VC-12]`, `[VC-13]`
 - ~~`[SO-7]` A remote host shows documents with the statuses, tabs, and chips of the local user
   config, plus the repository's own `.spec-viewer.toml`.~~
 
@@ -109,7 +112,7 @@ flowchart LR
 Kind: schema · Anchor: `crates/protocol/src/messages.rs`
 
 ```rust
-pub const PROTOCOL: u32 = 1;
+pub const PROTOCOL: u32 = 2;
 
 #[serde(tag = "type")]
 pub enum ClientMessage {
@@ -124,7 +127,8 @@ pub struct Layer { tabs: Option<Vec<TabConfig>>, statuses: Option<Vec<StatusConf
 
 pub enum Request {
     Hosts,                                    // → Hosts
-    Projects,                                 // → Projects: the known projects ([KD-18]) of this daemon and its connected hosts, merged ([KD-17])
+    Projects,                                 // → Projects: the registered projects ([KD-18.1]) of this daemon and its connected hosts, merged ([KD-17])
+    Register { root: PathBuf },               // → Project: registers it ([KD-18.1]), unmerged; root is absolute on the target host
     Resolve { root: PathBuf },                // → Resolved; root is absolute on the target host
     Project { key: PathBuf },                 // → Project: a fresh worktree list
     Corpus { worktree: PathBuf },             // → Corpus
@@ -164,6 +168,7 @@ pub enum Error {
     Forbidden,                  // DocError::Forbidden
     NotFound,                   // DocError::NotFound
     Config { message: String }, // the worktree's config does not load
+    NotSaved { message: String }, // projects.toml cannot be written; the project stays unregistered
 }
 ```
 
@@ -175,7 +180,7 @@ project's configured names and colours, which the frontend resolves against its 
 The connection's layer sits between the embedded default and the worktree file. A `User` or
 `Override` message replaces a layer and sends `Changed` to every watch on that connection. A
 daemon whose own user config changes sends `User` on each hub connection. While a remote worktree
-of a project with a local worktree is in use, the hub watches the local main worktree's
+of a project with a registered local clone is in use, the hub watches the local main worktree's
 `.spec-viewer.toml` and sends `Override` with its project sections on every change.
 
 `origin` is `remote.origin.url` with the scheme, user, port, trailing `/`, and `.git` removed, the
@@ -201,6 +206,7 @@ impl Client {
     pub fn web_url(&self) -> Option<&str>;
     pub fn hosts(&self) -> Result<Vec<HostState>, Error>;
     pub fn projects(&self, host: Option<&str>) -> Result<Vec<Project>, Error>;
+    pub fn register(&self, host: Option<&str>, root: &Path) -> Result<Project, Error>;
     pub fn resolve(&self, host: Option<&str>, root: &Path) -> Result<Resolved, Error>;
     pub fn project(&self, host: Option<&str>, key: &Path) -> Result<Project, Error>;
     pub fn corpus(&self, host: Option<&str>, worktree: &Path) -> Result<Corpus, Error>;
@@ -249,11 +255,14 @@ Kind: api · Anchor: `crates/spec-viewer/src/cli.rs#parse`
 
 ```text
 spec-viewer [ROOT] [--host NAME] [--theme light|dark]
+spec-viewer init [ROOT]
 spec-viewer daemon [--stdio | --idle-exit SECONDS]
 ```
 
 `--host` opens `ROOT` on a configured remote host; `ROOT` is then required and absolute. Without
-`--host`, `ROOT` resolves against the working directory before it is sent. A client error exits 1
+`--host`, `ROOT` resolves against the working directory before it is sent. `init` registers the
+repository containing `ROOT` on this host, from any of its worktrees or folders, and prints
+`Registered <name> (<main worktree path>)`; registering it again changes nothing. A client error exits 1
 with `spec-viewer: <message>`; for `Protocol` the message names the host and both versions.
 `--config` is removed and exits 1 with `spec-viewer: unknown option: --config`; a frontend reads only
 its host's user config.
@@ -293,8 +302,7 @@ Kind: api · Anchor: `crates/render-web/src/server.rs#start`
 
 The routes of `spec/web-ui.spec.md` `[CT-2]` take an optional `host` parameter; the client's URL
 state adds `host=<name>` (`spec/web-ui.spec.md` `[CT-3]`), and the link the terminal's `o` opens
-carries it. `wt` may name any worktree that `Resolve` accepts on that host, and opening it adds
-its project to that host's known projects. The worktree dropdown lists every merged project from
+carries it. `wt` may name any worktree that `Resolve` accepts on that host, registered or not. The worktree dropdown lists every merged project from
 `/api/projects`, each worktree labelled with its host:
 
 ```text
@@ -316,18 +324,18 @@ client shows it in place of the corpus.
   daemon started without the flag is still serving after 3 s with no client. — demonstrates `[SO-1]`
 - `[VC-3]` Given `fixtures/dialect.spec.mdx`, then the `Opened` and `Corpus` JSON match their
   committed snapshots and deserialize to values equal to the in-process ones. A client sending
-  `protocol: 0` gets `Protocol { daemon: 1, client: 0 }`. — demonstrates `[SO-3]`
+  `protocol: 0` gets `Protocol { daemon: 2, client: 0 }`. — demonstrates `[SO-3]`
 - `[VC-4]` Given a local daemon with `[[host]] name = "box", command = ["env",
   "XDG_RUNTIME_DIR=<second dir>", <test binary>, "daemon", "--stdio"]`, when a client resolves
-  worktree B with `host: Some("box")`, then B is recorded in the box daemon's `projects.toml` and
-  not in the local one. A write to a document in B sends `Changed` to a watch made through the local daemon. A
+  worktree B with `host: Some("box")`, then no `projects.toml` lists B; when the client registers B with
+  `host: Some("box")`, the box daemon's lists it and the local one does not. A write to a document in B sends `Changed` to a watch made through the local daemon. A
   request with `host: Some("box")` sent directly to the box daemon fails `UnknownHost`.
   — demonstrates `[SO-2]`
 - `[VC-5]` Given a watch on `box`, when its daemon is killed, then the watcher receives `HostDown`
   and a `corpus` call fails `HostUnreachable`. When the box daemon is reachable again, the next
   request reconnects and the watch receives `Changed`. — demonstrates `[SO-2]`
 - `[VC-6]` Given a gateway, then `/api/doc?host=box&wt=<B>&path=…` serves the `box` document,
-  and the next `/api/projects` lists B's worktree with `host: "box"`. A request with `Host: evil.example:4747` is `403`, and an unreachable host is `502`. Given the port
+  and `/api/projects` lists B's worktree with `host: "box"` only once B is registered on box. A request with `Host: evil.example:4747` is `403`, and an unreachable host is `502`. Given the port
   already bound by another listener, the daemon serves its socket and `Welcome.web` is empty.
   — demonstrates `[SO-4]`
 - `[VC-7]` Given an open watch, when the worktree's `.spec-viewer.toml` gains a `[[tab]]`, then the
@@ -341,16 +349,21 @@ client shows it in place of the corpus.
   `shipped` status, and opened by a client of the box daemon it does not. When the local user
   config drops `shipped`, a watch through the hub receives `Changed` and the status becomes
   unknown. — demonstrates `[SO-7.1]`
-- `[VC-10]` Given local worktree A with origin `git@GitHub.com:o/r.git`, box worktree B with
-  origin `https://github.com/o/r`, and box worktree C with no origin and A's directory name, when
+- `[VC-10]` Given registered local worktree A with origin `git@GitHub.com:o/r.git`, box worktree B with
+  origin `https://github.com/o/r`, and box worktree C with no origin and A's directory name, both registered on box, when
   box connects, then `resolve(None, A)` lists B with `host: Some("box")` and does not list C.
   — demonstrates `[SO-7.1]`
 - `[VC-11]` Given A's `.spec-viewer.toml` with tab `notes` and B's with tab `other`, then
   `corpus(Some("box"), B)` lists `notes` and not `other`. When A's file renames the tab, a watch on
   B made through the local daemon receives `Changed` and the next corpus lists the new name. Given
-  no local clone of B, `corpus(Some("box"), B)` lists `other`. — demonstrates `[SO-7.1]`
-- `[VC-12]` Given a daemon that resolved B, when it exits and a new one starts, then `Projects`
-  lists B; after B's directory is deleted, it does not. — demonstrates `[SO-7.1]`
+  no registered local clone of B, `corpus(Some("box"), B)` lists `other`. — demonstrates `[SO-7.1]`
+- `[VC-12]` Given a daemon that resolved B, then `Projects` does not list B. Given B registered, when
+  the daemon exits and a new one starts, then `Projects` lists B once; after B's directory is
+  deleted, it does not. — demonstrates `[SO-7.1]`, `[SO-8]`
+- `[VC-13]` Given a repository with a linked worktree, when `spec-viewer init` runs in a subfolder and
+  then in the linked worktree, then `Projects` lists the repository once, by its main worktree.
+  Outside a repository, `init` exits 1 with `spec-viewer: not inside a Git worktree`.
+  — demonstrates `[SO-8]`
 
 ## Caveats
 

@@ -5,7 +5,7 @@ use spec_viewer_config::{Layer, StatusConfig};
 use spec_viewer_core::{Corpus, Opened, Project};
 
 /// Bumped by any change to the wire format, including the pinned snapshots.
-pub const PROTOCOL: u32 = 1;
+pub const PROTOCOL: u32 = 2;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type")]
@@ -24,8 +24,12 @@ pub enum ClientMessage {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Request {
     Hosts,
-    /// The known projects of this daemon and its connected hosts, merged by origin.
+    /// The registered projects of this daemon and its connected hosts, merged by origin.
     Projects,
+    /// Adds the project containing `root`, absolute on the target host, to that host's `Projects`.
+    Register {
+        root: PathBuf,
+    },
     /// `root` is absolute on the target host.
     Resolve {
         root: PathBuf,
@@ -122,6 +126,10 @@ pub enum Error {
     Config {
         message: String,
     },
+    /// The registered project could not be saved.
+    NotSaved {
+        message: String,
+    },
 }
 
 impl fmt::Display for Error {
@@ -129,7 +137,7 @@ impl fmt::Display for Error {
         match self {
             Self::Protocol { daemon, client } => write!(f, "the daemon speaks protocol {daemon}, this client {client}"),
             Self::UnknownHost => f.write_str("unknown host"),
-            Self::HostUnreachable { message } | Self::Config { message } => f.write_str(message),
+            Self::HostUnreachable { message } | Self::Config { message } | Self::NotSaved { message } => f.write_str(message),
             Self::NotAProject => f.write_str("not inside a Git worktree"),
             Self::UnlistedWorktree => f.write_str("worktree not listed by its project"),
             Self::Forbidden => f.write_str("forbidden"),

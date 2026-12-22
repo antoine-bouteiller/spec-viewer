@@ -35,7 +35,7 @@ pub struct Options {
     pub runtime: Runtime,
     /// The host's user config file, for the daemon's own user layer, `[web]`, and `[[host]]`.
     pub user_config: Option<PathBuf>,
-    /// Where resolved projects are recorded; `None` records nothing.
+    /// Where registered projects are saved; `None` keeps them in memory.
     pub known: Option<PathBuf>,
     /// Exit after this long with no socket client and no SSE stream.
     pub idle_exit: Option<Duration>,
@@ -283,6 +283,13 @@ impl Daemon {
             Request::Hosts => Ok(Response::Hosts(self.hub.states())),
             Request::Projects if merging => Ok(Response::Projects(self.hub.merge_all(self.projects()))),
             Request::Projects => Ok(Response::Projects(self.projects())),
+            Request::Register { root } => {
+                let project = project_of(&root).map_err(|_| Error::NotAProject)?;
+                self.known.record(&project.path).map_err(|error| Error::NotSaved {
+                    message: error.to_string(),
+                })?;
+                Ok(Response::Project(project))
+            }
             Request::Resolve { root } => {
                 let mut resolved = self.resolve(connection, &root)?;
                 if merging {
@@ -326,7 +333,7 @@ impl Daemon {
         }
     }
 
-    /// The known projects that still resolve.
+    /// The registered projects that still resolve.
     fn projects(&self) -> Vec<Project> {
         let mut projects: Vec<Project> = Vec::new();
         for path in self.known.paths() {
@@ -350,7 +357,6 @@ impl Daemon {
             .max_by_key(|(_, worktree)| worktree.path.components().count())
             .map_or(0, |(index, _)| index);
         let config = self.parse_config(connection, &project.worktrees[worktree].path)?;
-        self.known.record(&project.path);
         Ok(Resolved {
             project,
             worktree,
