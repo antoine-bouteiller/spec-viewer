@@ -15,7 +15,7 @@ use ratatui::{
 
 use super::navigation::{self, Row};
 use crate::terminal::{Target, TargetSpan, TermDoc, Theme, to_terminal, wrap};
-use spec_viewer_config::{Action, Binding, Code, HintAction, Key, Keys, Modifiers, PickerAction, SearchAction};
+use spec_viewer_config::{Action, Binding, Code, HintAction, Key, Keys, Modifiers, SearchAction};
 use spec_viewer_protocol::{self as protocol, ChipValue, Client, Corpus as Docs, Error, Hit, Opened, Project, Watch, Worktree};
 
 const PAN_STEP: isize = 8;
@@ -59,7 +59,6 @@ pub struct Hint {
 /// A clickable region of the left pane, recorded by the last draw.
 #[derive(Clone, Copy, Debug)]
 enum Click {
-    Worktree,
     Tab(Tab),
     Diff,
     Row(usize),
@@ -117,7 +116,6 @@ pub struct App {
     theme: Theme,
     sidebar_selection: usize,
     rail_selection: usize,
-    picker: Option<usize>,
     hint_input: Option<String>,
     viewport: Rect,
     panel_area: Rect,
@@ -165,7 +163,6 @@ impl App {
             theme,
             sidebar_selection: 0,
             rail_selection: 0,
-            picker: None,
             hint_input: None,
             viewport: Rect::default(),
             panel_area: Rect::default(),
@@ -367,22 +364,6 @@ impl App {
         }
     }
 
-    fn clear_document(&mut self) {
-        self.doc = None;
-        self.rendered = TermDoc::default();
-        self.scroll = 0;
-        self.pan = 0;
-        self.rail_selection = 0;
-        self.sidebar_selection = 0;
-        self.message = None;
-        self.navigator = true;
-        self.panel = true;
-        if self.focus == Focus::Rail {
-            self.focus = Focus::Sidebar;
-        }
-        self.cancel_hints();
-    }
-
     fn cancel_hints(&mut self) {
         self.hints.clear();
         self.hint_input = None;
@@ -532,31 +513,6 @@ impl App {
             }
             return;
         }
-        if let Some(selection) = self.picker {
-            match self.keys.worktree_picker.action(&key).map(|(action, _)| action) {
-                Some(PickerAction::Close) => self.picker = None,
-                Some(PickerAction::Up) => self.picker = Some(selection.saturating_sub(1)),
-                Some(PickerAction::Down) => self.picker = Some((selection + 1).min(self.project.worktrees.len().saturating_sub(1))),
-                Some(PickerAction::Open) => {
-                    self.picker = None;
-                    let target = self.project.worktrees[selection].clone();
-                    let previous = (self.project.clone(), self.worktree);
-                    match self.select(&target).and_then(|()| self.corpus()) {
-                        Ok(docs) => {
-                            self.clear_document();
-                            self.docs = docs;
-                            self.settle_tab();
-                        }
-                        Err(error) => {
-                            (self.project, self.worktree) = previous;
-                            self.message = Some(format!("Could not open {}: {error}", target.name));
-                        }
-                    }
-                }
-                None => {}
-            }
-            return;
-        }
         if self.search.is_some() {
             self.search_key(&event, &key);
             return;
@@ -604,15 +560,6 @@ impl App {
                 self.panel = true;
                 self.focus = Focus::Sidebar;
                 self.sidebar_selection = self.rows().iter().position(|row| row.current).unwrap_or(0);
-            }
-            Action::Worktrees => {
-                let current = self.current().clone();
-                if let Err(error) = self.select(&current) {
-                    self.message = Some(format!("Could not list worktrees: {error}"));
-                }
-                if !self.project.worktrees.is_empty() {
-                    self.picker = Some(self.worktree);
-                }
             }
             Action::Search => self.search = Some(Search::default()),
             Action::Dismiss => {
@@ -719,7 +666,7 @@ impl App {
             MouseEventKind::ScrollDown if mouse.modifiers.contains(KeyModifiers::SHIFT) => self.pan_by(PAN_STEP),
             MouseEventKind::ScrollUp => self.scroll_by(-3),
             MouseEventKind::ScrollDown => self.scroll_by(3),
-            MouseEventKind::Down(MouseButton::Left) if self.picker.is_none() && self.search.is_none() => {
+            MouseEventKind::Down(MouseButton::Left) if self.search.is_none() => {
                 self.click(Position::new(mouse.column, mouse.row));
             }
             MouseEventKind::Drag(MouseButton::Left) if self.dragging => self.drag(Position::new(mouse.column, mouse.row)),
@@ -768,7 +715,6 @@ impl App {
             return;
         };
         match click {
-            Click::Worktree => self.act(Action::Worktrees, 0),
             Click::Tab(tab) => self.act(Action::SwitchTab, tab.0),
             Click::Diff => self.act(Action::Diff, 0),
             Click::Row(index) => {
@@ -900,7 +846,6 @@ impl App {
                 let mut hints: Vec<String> = [
                     hint(&keys.toggle_focus, "focus"),
                     self.tab_keys().map(|tabs| format!("{tabs} tabs")),
-                    hint(&keys.worktrees, "worktree"),
                     hint(&keys.search, "search"),
                     hint(&keys.diff, "Diff"),
                     hint(&keys.hints, "links"),
@@ -935,39 +880,6 @@ impl App {
             Paragraph::new(footer).style(Style::default().fg(self.theme.roles.muted)),
             vertical[1],
         );
-        if let Some(selection) = self.picker {
-            let width = area.width.min(60);
-            let height = area.height.min(self.project.worktrees.len() as u16 + 2);
-            let popup = Rect::new(
-                area.x + (area.width - width) / 2,
-                area.y + (area.height - height) / 2,
-                width,
-                height,
-            );
-            frame.render_widget(Clear, popup);
-            let items: Vec<_> = self
-                .project
-                .worktrees
-                .iter()
-                .map(|worktree| ListItem::new(label(worktree)))
-                .collect();
-            frame.render_stateful_widget(
-                List::new(items)
-                    .block(
-                        Block::bordered().title(
-                            ["Worktrees".to_owned()]
-                                .into_iter()
-                                .chain(hint(&self.keys.worktree_picker.open, "select"))
-                                .chain(hint(&self.keys.worktree_picker.close, "cancel"))
-                                .collect::<Vec<_>>()
-                                .join(" · "),
-                        ),
-                    )
-                    .highlight_style(Style::default().bg(self.theme.roles.highlight_bg)),
-                popup,
-                &mut ListState::default().with_selected(Some(selection)),
-            );
-        }
         self.draw_search(frame, vertical[0]);
         self.draw_copied(frame, vertical[0]);
     }
@@ -1092,9 +1004,9 @@ impl App {
         let worktree = &self.project.worktrees[self.worktree];
         let header = regions[0];
         let row = |line: u16, x: u16, width: usize| Rect::new(header.x + x, header.y + line, width as u16, 1).intersection(header);
-        let worktree = format!("{} ▾", label(worktree));
+        let worktree = label(worktree);
         let worktree_width = unicode_width::UnicodeWidthStr::width(worktree.as_str());
-        let mut clicks = vec![(row(0, 0, worktree_width), Click::Worktree)];
+        let mut clicks = Vec::new();
         let mut tabs = String::new();
         for tab in self.tabs() {
             if !tabs.is_empty() {
@@ -1863,10 +1775,6 @@ mod tests {
         click(&mut app, 3, 1);
         assert_eq!(app.focus, Focus::Rail);
         assert_eq!(app.scroll, 0);
-        app.handle_key(KeyEvent::new(KeyCode::Char('e'), KeyModifiers::NONE));
-        terminal.draw(|frame| app.draw(frame)).unwrap();
-        click(&mut app, 3, 1);
-        assert_eq!(app.picker, Some(app.worktree));
     }
 
     #[test]

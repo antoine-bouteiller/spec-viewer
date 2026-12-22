@@ -27,7 +27,6 @@ diff = false                   # start with Diff on: tabs list only changed docu
 force_quit = "ctrl+c"
 quit = "q"
 switch_tab = "1..9"            # tabs 1 to 9 in [[tab]] order; every key must end in 1..9
-worktrees = "w"
 search = ["/", "ctrl+k", "cmd+k"]
 diff = "d"
 open_web = "o"
@@ -55,12 +54,6 @@ open = "enter"
 clear = "ctrl+u"
 delete_word = "ctrl+w"         # terminal only: browsers reserve ctrl+w
 delete_char = "backspace"      # terminal only: the browser input edits itself
-close = "esc"
-
-[keys.worktree_picker]
-up = ["up", "k"]
-down = ["down", "j"]
-open = "enter"
 close = "esc"
 
 [keys.hint_mode]               # other characters type hint labels

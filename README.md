@@ -19,6 +19,9 @@ spec-viewer daemon [--stdio | --idle-exit SECONDS]
 - `--host` opens `ROOT`, an absolute path, on a configured remote host.
 - `--theme` overrides the configured light or dark mode.
 
+A terminal session stays on the worktree containing `ROOT`; the web app switches between projects and
+worktrees.
+
 Drag over the document to copy its text through OSC 52, without code-block borders; a double click
 copies a word.
 

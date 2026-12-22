@@ -36,6 +36,7 @@ statuses and header chips. Discovery, metadata, the tree, and confinement live i
 | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
 | `[KD-1]` Stack            | `ratatui` on `crossterm`                                                                                                                                                                                  | `TestBackend` makes every frame snapshot-testable                                                         |
 | `[KD-2]` Default worktree | The worktree containing `ROOT`, by longest path-prefix match                                                                                                                                              | A terminal user starts where they are working                                                             |
+| `[KD-10]` One worktree    | A session stays on the worktree it opened; the web app switches projects and worktrees | A terminal runs in the folder being worked on |
 | `[KD-3]` Clipboard        | OSC 52 (`ESC ]52;c;<base64> BEL`)                                                                                                                                                                         | Works over SSH and inside tmux                                                                            |
 | `[KD-4]` In-body actions  | Hint mode labels every visible doc link and xref; a label opens the target document or copies the ID                                                                                                      | Reaches in-body targets without a pointer                                                                 |
 | `[KD-5]` Theme model      | A theme is a palette of named colours. The built-in `terminal` defines the 16 ANSI slot names, each the terminal's own colour. Roles name palette colours; code tokens take the colour of their ANSI slot | Changing one palette colour recolours every role naming it; the default emits ANSI only, except `surface` |
@@ -47,7 +48,7 @@ statuses and header chips. Discovery, metadata, the tree, and confinement live i
 
 ## Outcome
 
-- `[SO-1]` `spec-viewer` in any worktree shows, navigable by keyboard, the worktree picker, tabs,
+- `[SO-1]` `spec-viewer` in any worktree shows, navigable by keyboard, its tabs,
   corpus tree with status chips, search dialog, `Diff`, structure rail, document header, and rendered
   body. — demonstrated by `[VC-1]`, `[VC-2]`
 - `[SO-2]` A corpus change refreshes the tree and the open document, keeping its scroll position.
@@ -115,7 +116,7 @@ Kind: type · Anchor: `crates/render-tui/src/tui/app.rs#App`
 
 ```text
 ┌ sidebar or rail ───────┬ document ──────────────────────────────┐
-│ worktree ▾ (main) Diff │ Title  [status]                         │
+│ worktree (main) Diff   │ Title  [status]                         │
 │ [plans] specs          │ AC 3/5 ▮▮▯ T 2/9 ▮▯▯  N lines           │
 │ ▸ doc/architecture     │ kind · owner · N phases · author · date │
 │   spec title  [chip]   │ related: …   path  y path · Y name      │
@@ -128,7 +129,7 @@ Default keys, each a `[keys]` action ([CT-4]):
 ```text
 state: worktree, tab, doc, search, diff, navigator, panel, focus (sidebar|rail|document), scroll, pan
 Tab / S-Tab   toggle focus           1 … 9    tabs in config order (keeps doc)
-w             worktree picker (clears doc)     /        search dialog ([CT-6])
+/             search dialog ([CT-6])
 d             Diff toggle; disabled when changed documents are unknown
 ↑↓ jk         move   → ← lh  in the document, pan wide blocks 8 columns   Enter  open
 PgUp PgDn g G scroll document        f        hint mode (open link / copy xref)
@@ -136,20 +137,20 @@ y / Y         copy absolute path / file name   e        sidebar / rail (open doc
 o             open the current view in the web app (spec/web-ui.spec.md)
 b             hide / show the left pane (open document only)
 q / C-c       quit (C-c also in every dialog and mode)
-click         focus a pane; in the left pane, activate the worktree line (w), a tab (1 … 9),
-              Diff (d), or a row or rail entry (select + Enter)
+click         focus a pane; in the left pane, activate a tab (1 … 9), Diff (d),
+              or a row or rail entry (select + Enter)
 drag          in the document body, select text; release copies it (OSC 52)
 double-click  in the document body, copy the word under the pointer (OSC 52)
 ```
 
-Every key hint (footer, header copy keys, dialog footers, worktree picker title) shows
+Every key hint (footer, header copy keys, dialog footers) shows
 the first configured key of its action and is dropped when the action is unbound. Tabs show as
 `1/2` for two tabs and `1…N` for more, from the first `switch_tab` key.
 
 One pane left of the document shows either the sidebar (the corpus tree) or the rail, never both.
-Opening a document shows the rail; `e` swaps them, and a tab key or clearing the document
-shows the sidebar. `b` hides the pane so the document takes the full width; `e`, a tab key, or
-clearing the document shows it again. The pane is at least 30 columns wide. Each header line is
+Opening a document shows the rail; `e` swaps them, and a tab key
+shows the sidebar. `b` hides the pane so the document takes the full width; `e` or a tab key
+shows it again. The pane is at least 30 columns wide. Each header line is
 cut to the pane width with `…`; the title is cut before its status, and the path before
 `y path · Y name`. The footer lists the
 key hints that fit whole, ending with `…` when some are dropped; `←→ pan` is listed while the
@@ -186,8 +187,8 @@ merge base with the remote `main`, committed, uncommitted, or untracked, and eve
 of a tab with a `folder`. It shows a
 flat list with paths and omits attached companions and an umbrella's leaves, listing the umbrella
 when one of its leaves changed. A family member keeps its owner row current. `Diff` persists
-across tab and worktree switches; `tui.diff` sets `Diff` at start-up. A tab without documents is
-hidden and its key ignored, unless all are empty; start-up and a corpus change select a shown tab. A worktree switch clears the document; a tab
+across tab switches; `tui.diff` sets `Diff` at start-up. A tab without documents is
+hidden and its key ignored, unless all are empty; start-up and a corpus change select a shown tab. A tab
 switch keeps the open document and selects its row when the tab lists it. An archived document
 shows an `archived` chip in `status_unknown`. The header kind is the document's tree kind (`plan`,
 `phase`, `umbrella`, `leaf`, or a companion kind), then the name of the family owner it belongs to. The rail lists the nearest family's files
@@ -211,9 +212,8 @@ the focused list sits on `highlight_bg`. Unfocused borders, paths, header detail
 
 Kind: invariant · Anchor: `crates/render-tui/src/tui/mod.rs#start`
 
-Each `Changed` of the daemon watch (`spec/daemon.spec.md` `[CT-2]`) refreshes the worktree list, the statuses,
-and the corpus, and reopens the current document at its scroll position. The watch follows the
-selected worktree and its host. Raw mode, mouse
+Each `Changed` of the daemon watch (`spec/daemon.spec.md` `[CT-2]`) refreshes the statuses
+and the corpus, and reopens the current document at its scroll position. Raw mode, mouse
 capture, and the alternate screen are restored on exit and on panic.
 
 Each frame is drawn as a synchronized update (mode 2026). The terminal title is
@@ -241,7 +241,7 @@ first: default < `$XDG_CONFIG_HOME/spec-viewer/config.toml` (else `~/.config/spe
 | `[[chip]]`                              | `label`, `kind` (`checklist` or `headings`), `sections` (`##` names, any case)                                                                                                                       |
 | `[[tab]]`                               | `name`, optional `folder` (worktree-relative, no `.` or `..` parts), `kinds`, `companions`; names and folders unique, 1 to 9 tabs                                                                    |
 | `tui.diff`                              | `true` starts with `Diff` on                                                                                                                                                                         |
-| `[keys]`, `keys.<table>.*`              | herdr-style bindings, shared with the web app: `action = "key"` or `["key", …]`, `[]` unbinds. Main-screen actions, then `search_dialog`, `worktree_picker`, and `hint_mode` tables; actions per `default.toml` |
+| `[keys]`, `keys.<table>.*`              | herdr-style bindings, shared with the web app: `action = "key"` or `["key", …]`, `[]` unbinds. Main-screen actions, then `search_dialog` and `hint_mode` tables; actions per `default.toml` |
 | `[web]`, `[[host]]`                     | Daemon sections per `spec/daemon.spec.md` `[CT-5]`                                                                                                                                                 |
 
 A palette value that is an ANSI slot name means the terminal's own colour for that slot, not
@@ -308,8 +308,8 @@ function through `/api/search` (`spec/web-ui.spec.md` `[CT-2]`).
   family list for a plan phase and as a section outline for a standalone spec, and every `[CT-1]`
   construct of `fixtures/dialect.spec.mdx`. — demonstrates `[SO-1]`
 - `[VC-2]` Given key sequences on the fixture, then: `/` from the plans tab finds a spec by a
-  fuzzy title, and Enter opens it and selects the specs tab, while Esc keeps the open document; `d` restricts the tab to the changed set; `w` switches worktree and
-  clears the document; `1` and `2` keep the open document; `b` hides the left pane; opening a phase
+  fuzzy title, and Enter opens it and selects the specs tab, while Esc keeps the open document; `d` restricts the tab to the changed set; no key or
+  click changes the worktree; `1` and `2` keep the open document; `b` hides the left pane; opening a phase
   keeps its plan row current; hint mode on an xref writes an OSC 52 sequence carrying the ID; hint
   mode on a doc link opens its target; clicking a pane focuses it and clicking a left-pane row or
   tab activates it; opening a document replaces the sidebar with the rail and `e`
@@ -385,3 +385,4 @@ function through `/api/search` (`spec/web-ui.spec.md` `[CT-2]`).
 | 2026-11-02 | The terminal is a client of the daemon: the worktree file holds project sections only and applies live, `--config` is removed, and `--host` opens a remote worktree | Why, Design, CT-3, CT-4, CT-5, VC-7 | `spec/daemon.spec.md` `[C-7]` |
 | 2026-11-18 | `Diff` keeps the Git-ignored files of a tab with a `folder` | CT-2 | An ignored folder such as `.plan` never showed under `Diff` |
 | 2026-12-02 | The sidebar lists each tab's top-level documents without folder rows; rows no longer expand or collapse | CT-2 | Folders added depth without explaining the specs |
+| 2026-12-22 | A session stays on its worktree: the worktree picker, `keys.worktrees`, and `[keys.worktree_picker]` are removed | Design, SO-1, CT-2, CT-3, CT-4, VC-2 | The terminal shows the folder it runs in; the web app switches |

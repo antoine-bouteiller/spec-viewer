@@ -258,7 +258,6 @@ keymap!(
         force_quit => ForceQuit,
         quit => Quit,
         switch_tab => SwitchTab,
-        worktrees => Worktrees,
         search => Search,
         diff => Diff,
         open_web => OpenWeb,
@@ -280,7 +279,6 @@ keymap!(
         open => Open,
     };
     search_dialog: SearchKeys,
-    worktree_picker: PickerKeys,
     hint_mode: HintKeys
 );
 keymap!(
@@ -292,14 +290,6 @@ keymap!(
         clear => Clear,
         delete_word => DeleteWord,
         delete_char => DeleteChar,
-        close => Close,
-    }
-);
-keymap!(
-    PickerKeys, PickerAction {
-        up => Up,
-        down => Down,
-        open => Open,
         close => Close,
     }
 );
@@ -323,11 +313,9 @@ impl Keys {
         }
         let mut search = vec![quit()];
         search.extend(prefixed("keys.search_dialog.", self.search_dialog.entries()));
-        let mut picker = vec![quit()];
-        picker.extend(prefixed("keys.worktree_picker.", self.worktree_picker.entries()));
         let mut hints = vec![quit()];
         hints.extend(prefixed("keys.hint_mode.", self.hint_mode.entries()));
-        vec![prefixed("keys.", self.entries()), search, picker, hints]
+        vec![prefixed("keys.", self.entries()), search, hints]
     }
     /// A misplaced range as `(path, None, message)`, or a key bound twice in one context as
     /// `(path, Some(other path), message)`.

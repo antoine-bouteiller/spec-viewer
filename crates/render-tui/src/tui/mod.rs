@@ -112,20 +112,14 @@ fn start(client: Client, host: Option<&str>, root: &Path, theme: Theme, keys: Ke
     let mut terminal = Terminal::new(CrosstermBackend::new(io::stdout()))?;
     let mut title = String::new();
     let mut linked: Option<Rect> = None;
-    let mut watched = None;
-    let mut watcher = None;
-    while !app.quit {
-        let current = (app.worktree_host().map(str::to_owned), app.worktree_path().to_path_buf());
-        if watched.as_ref() != Some(&current) {
-            watched = Some(current);
-            watcher = match app.watch() {
-                Ok(watch) => Some(watch),
-                Err(error) => {
-                    app.message = Some(format!("Live reload is off: {error}"));
-                    None
-                }
-            };
+    let mut watcher = match app.watch() {
+        Ok(watch) => Some(watch),
+        Err(error) => {
+            app.message = Some(format!("Live reload is off: {error}"));
+            None
         }
+    };
+    while !app.quit {
         let mut reload = false;
         while let Some(watch) = &watcher {
             match watch.try_recv() {

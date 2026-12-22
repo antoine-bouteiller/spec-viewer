@@ -188,7 +188,8 @@ fn vc_2_family_rail_marks_changed_files() {
 }
 
 #[test]
-fn vc_2_worktree_switch_clears_document_and_tabs_keep_it_with_diff() {
+fn vc_2_the_session_stays_on_its_worktree_and_tabs_keep_the_document_with_diff() {
+    use crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
     let fixture = Fixture::new();
     let mut app = App::new(
         support::client(None),
@@ -203,12 +204,18 @@ fn vc_2_worktree_switch_clears_document_and_tabs_keep_it_with_diff() {
     key(&mut app, KeyCode::Char('d'));
     key(&mut app, KeyCode::Enter);
     assert_eq!(app.doc.as_ref().unwrap().root_path, "spec/standalone.spec.md");
+    key(&mut app, KeyCode::Char('e'));
+    draw(&mut app);
+    app.handle_mouse(MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        column: 3,
+        row: 1,
+        modifiers: KeyModifiers::NONE,
+    });
     key(&mut app, KeyCode::Char('w'));
     key(&mut app, KeyCode::Down);
     key(&mut app, KeyCode::Enter);
-    assert_eq!(app.worktree_path(), fixture.sibling);
-    assert!(app.doc.is_none());
-    assert!(app.diff);
+    assert_eq!(app.worktree_path(), fixture.root);
     app.open("spec/standalone.spec.md");
     key(&mut app, KeyCode::Char('1'));
     assert_eq!(app.tab, Tab(0));

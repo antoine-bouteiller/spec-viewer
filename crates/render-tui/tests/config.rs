@@ -220,7 +220,7 @@ fn vc_6_hex_palette_dialect_buffer_uses_only_palette_colours() {
 }
 
 #[test]
-fn statuses_follow_each_worktree_config_and_the_theme_stays_the_sessions() {
+fn statuses_follow_the_worktree_config_and_the_theme_stays_the_users() {
     let fixture = Fixture::new();
     let mut app = configured(
         &fixture.root,
@@ -230,29 +230,19 @@ fn statuses_follow_each_worktree_config_and_the_theme_stays_the_sessions() {
     app.open(".plan/rollout/index.md");
     assert_text_fg(&draw(&mut app), "[shipped]", Color::Magenta);
     std::fs::write(
-        fixture.sibling.join(".spec-viewer.toml"),
+        fixture.root.join(".spec-viewer.toml"),
         "[[status]]\nname='shipped'\naliases=['in-progress']\ncolor='red'",
     )
     .unwrap();
-    app.handle_key(KeyEvent::new(KeyCode::Char('w'), KeyModifiers::NONE));
-    app.handle_key(KeyEvent::new(KeyCode::Down, KeyModifiers::NONE));
-    app.handle_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
-    assert_eq!(app.worktree_path(), fixture.sibling);
+    app.reload();
+    assert_text_fg(&draw(&mut app), "[shipped]", Color::Red);
+    app.navigator = true;
     app.focus = Focus::Sidebar;
     assert_eq!(
         draw(&mut app)[(0, 0)].fg,
         Color::Magenta,
         "frontend sections come from the session's user config"
     );
-    app.open(".plan/rollout/index.md");
-    assert_text_fg(&draw(&mut app), "[shipped]", Color::Red);
-    std::fs::write(
-        fixture.sibling.join(".spec-viewer.toml"),
-        "[[status]]\nname='shipped'\naliases=['in-progress']\ncolor='green'",
-    )
-    .unwrap();
-    app.reload();
-    assert_text_fg(&draw(&mut app), "[shipped]", Color::Green);
 }
 
 #[test]
@@ -293,7 +283,7 @@ fn keys_rebind_actions_and_the_hints_show_them() {
     let press = |app: &mut App, code, modifiers| app.handle_key(KeyEvent::new(code, modifiers));
     app.open(".plan/rollout/index.md");
     let screen = text(&draw(&mut app));
-    assert!(screen.contains("M-1/M-2 tabs · w worktree"), "{screen}");
+    assert!(screen.contains("M-1/M-2 tabs · / search"), "{screen}");
     assert!(
         screen.contains("y/N copy") && screen.contains("x quit") && !screen.contains("links"),
         "{screen}"
